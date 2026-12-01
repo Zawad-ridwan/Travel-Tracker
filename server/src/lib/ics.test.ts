@@ -31,6 +31,7 @@ const TRIP: Trip = {
   budget: 0,
   travelers: 1,
   cover: 'sunset',
+  finishedAt: null,
   lat: null,
   lng: null,
   timezone: null,

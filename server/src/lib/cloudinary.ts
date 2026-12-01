@@ -8,6 +8,7 @@ import { HttpError } from '../middleware/errors';
  */
 
 const AVATAR_FOLDER = 'travel-tracker/avatars';
+const CHECKIN_FOLDER = 'travel-tracker/checkins';
 
 /** Cloudinary signs a request with SHA-1 of the sorted parameters plus the API secret. */
 function sign(params: Record<string, string>) {
@@ -42,24 +43,18 @@ export function detectImageType(buffer: Buffer): 'jpeg' | 'png' | 'webp' | null 
   return null;
 }
 
-export async function uploadAvatar(userId: string, buffer: Buffer, mimeType: string) {
+/** Uploads an image to a folder and returns its plain address and id. */
+async function upload(buffer: Buffer, mimeType: string, params: Record<string, string>) {
   if (!env.uploadsEnabled) {
     throw new HttpError(503, 'Photo uploads are not set up on this server yet', 'UPLOADS_DISABLED');
   }
 
-  const params = {
-    folder: AVATAR_FOLDER,
-    public_id: `user_${userId}`,
-    overwrite: 'true',
-    invalidate: 'true',
-    timestamp: String(Math.floor(Date.now() / 1000)),
-  };
-
+  const signed = { ...params, timestamp: String(Math.floor(Date.now() / 1000)) };
   const form = new FormData();
-  form.append('file', new Blob([new Uint8Array(buffer)], { type: mimeType }), 'avatar');
-  for (const [key, value] of Object.entries(params)) form.append(key, value);
+  form.append('file', new Blob([new Uint8Array(buffer)], { type: mimeType }), 'photo');
+  for (const [key, value] of Object.entries(signed)) form.append(key, value);
   form.append('api_key', env.CLOUDINARY_API_KEY!);
-  form.append('signature', sign(params));
+  form.append('signature', sign(signed));
 
   const res = await fetch(endpoint('upload'), {
     method: 'POST',
@@ -72,8 +67,22 @@ export async function uploadAvatar(userId: string, buffer: Buffer, mimeType: str
     console.error('Cloudinary upload failed:', data.error?.message ?? res.status);
     throw new HttpError(502, 'The photo could not be uploaded. Please try again.', 'UPLOAD_FAILED');
   }
+  return { url: data.secure_url, publicId: data.public_id };
+}
 
-  return { url: avatarUrl(data.secure_url), publicId: data.public_id };
+export async function uploadAvatar(userId: string, buffer: Buffer, mimeType: string) {
+  const { url, publicId } = await upload(buffer, mimeType, {
+    folder: AVATAR_FOLDER,
+    public_id: `user_${userId}`,
+    overwrite: 'true',
+    invalidate: 'true',
+  });
+  return { url: avatarUrl(url), publicId };
+}
+
+/** A check-in photo. Returns the original address; sizes are made with URL settings (see serialize.ts). */
+export function uploadCheckInPhoto(userId: string, buffer: Buffer, mimeType: string) {
+  return upload(buffer, mimeType, { folder: `${CHECKIN_FOLDER}/${userId}` });
 }
 
 /** Deletes a photo. Failures are logged, not thrown: a leftover file is harmless. */

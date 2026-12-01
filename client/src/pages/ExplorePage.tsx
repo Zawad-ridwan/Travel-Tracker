@@ -19,6 +19,7 @@ import {
   Stamp,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/useAuth';
+import { useCheckIn } from '@/features/journeys/checkInContext';
 import { ExploreFeed } from '@/features/places/ExploreFeed';
 import { PlaceSearch } from '@/features/places/PlaceSearch';
 import { useMapLayers } from '@/features/places/usePlaces';
@@ -37,6 +38,7 @@ export default function ExplorePage() {
   const { setOpen: openToolkit } = useToolkit();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const checkIn = useCheckIn();
   const { data: trips } = useTripList();
   const xp = user?.xp ?? 0;
   const level = user?.level ?? 1;
@@ -54,7 +56,7 @@ export default function ExplorePage() {
 
   const quickActions = [
     { label: 'Plan a trip', icon: Plus, onClick: () => navigate(user ? '/trips?new=1' : '/trips') },
-    { label: 'Check in', icon: MapPin, onClick: () => toast('Check-ins arrive in Phase 4') },
+    { label: 'Check in', icon: MapPin, onClick: () => checkIn() },
     { label: 'Add expense', icon: Receipt, onClick: addExpense },
     { label: 'Convert money', icon: ArrowLeftRight, onClick: () => openToolkit(true) },
   ];
@@ -180,7 +182,7 @@ export default function ExplorePage() {
                 ? 'Sign up to start earning XP.'
                 : !user.emailVerified
                   ? 'Confirm your email to earn 25 XP.'
-                  : 'Plan a trip to earn 20 XP.'}
+                  : 'Check in, write your journal and finish trips to earn more.'}
             </p>
           </CardContent>
         </Card>

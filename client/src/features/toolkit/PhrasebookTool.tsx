@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Volume2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Volume2 } from 'lucide-react';
 import { Select } from '@/components/forms/Field';
 import { Button } from '@/components/ui';
 import { LANGUAGES, languageForCountry, PHRASE_KEYS, PHRASE_LABELS } from '@/data/phrasebook';
+import { useAuth } from '@/features/auth/useAuth';
+import { usePractice } from '@/features/journeys/useJourneys';
 import { useDefaultCountry } from './useDefaultCountry';
 
 const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -13,6 +15,15 @@ export function PhrasebookTool() {
   const [id, setId] = useState(() => languageForCountry(country)?.id ?? 'ja');
   const language = LANGUAGES.find((l) => l.id === id) ?? LANGUAGES[0]!;
   const [hasVoice, setHasVoice] = useState(true);
+  const { isLoggedIn } = useAuth();
+  const practice = usePractice();
+  const spoken = useRef(0);
+
+  /** Listening to 3 phrases counts as today's practice (for the streak). */
+  const countPractice = () => {
+    spoken.current += 1;
+    if (spoken.current === 3 && isLoggedIn) practice.mutate();
+  };
 
   // Voices load in the background in some browsers
   useEffect(() => {
@@ -34,6 +45,7 @@ export function PhrasebookTool() {
     utterance.lang = language.voice;
     utterance.rate = 0.85;
     window.speechSynthesis.speak(utterance);
+    countPractice();
   };
 
   return (
@@ -50,6 +62,18 @@ export function PhrasebookTool() {
         <p className="text-sm text-muted">
           This device has no {language.name} voice, so it may read the phrases with an accent (or not at all).
         </p>
+      )}
+      {isLoggedIn && (
+        <Button
+          variant={practice.isSuccess ? 'soft' : 'secondary'}
+          size="sm"
+          className="self-start"
+          loading={practice.isPending}
+          disabled={practice.isSuccess}
+          onClick={() => practice.mutate()}
+        >
+          <Check /> {practice.isSuccess ? 'Practised today' : 'I practised today'}
+        </Button>
       )}
       <ul className="flex flex-col divide-y divide-line">
         {PHRASE_KEYS.map((key) => {

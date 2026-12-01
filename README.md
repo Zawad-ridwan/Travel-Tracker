@@ -3,10 +3,10 @@
 Plan trips, track journeys and collect passport stamps from around the world.
 A MERN app (MongoDB, Express, React, Node) written in TypeScript and built only on free services.
 
-**Current stage:** Phase 3 — the map, destination guides and the Toolkit: search any city, read
-its guide, see sights and local places, check the weather, add places to a trip, get routes
-between them, mark countries on a scratch map and keep a wishlist.
-(Phase 2 added trips, budgets and packing; Phase 1 added accounts and profiles.)
+**Current stage:** Phase 4 — journeys and the fun parts: one-tap check-ins with photos, a passport
+of stamps, travel stats, XP, badges, weekly challenges, a journal with streaks, trip recaps with a
+shareable card, an eco score and privacy controls.
+(Phase 3 added the map, guides and Toolkit; Phase 2 trips, budgets and packing; Phase 1 accounts.)
 
 ## Project structure
 
@@ -68,7 +68,9 @@ The API runs on http://localhost:4000. Check it at http://localhost:4000/api/hea
 - `/trips?new=1`: opens the "Plan a trip" form
 - `/places/:id`: a destination guide (`/places/kyoto` for curated ones, `/places/g1857910` for searched ones),
   with `?tab=local`, `?tab=weather` and `?tab=map`
-- `/map`: scratch map, trips, plans, wishlist and essentials near you
+- `/map`: scratch map, trips, plans, wishlist, check-ins and essentials near you
+- `/journeys`: every check-in on a map and in a timeline
+- `/trips/:id/recap`: a trip's recap and shareable card
 - `/me/settings`: edit profile, photo, password, delete account
 - `/admin`: dashboard for admins
 - `/styleguide`: every colour and component, plus a live API connection check
@@ -132,6 +134,17 @@ Every request that changes data must send the header `X-TT-Client` (the React ap
 | DELETE | `/api/saved/:id` | logged in | Remove from the wishlist |
 | GET | `/api/map` | logged in | Everything for the Map tab in one request |
 | PUT | `/api/users/me/countries/:code` | logged in | Mark a country visited / wishlist / none |
+| GET / POST | `/api/checkins` | logged in | Your check-ins / check in |
+| GET | `/api/checkins/locate?lat=&lng=` | logged in | A name for where you are |
+| PATCH / DELETE | `/api/checkins/:id` | logged in | Edit or delete a check-in |
+| DELETE | `/api/checkins` | logged in | Delete the whole location history |
+| POST / DELETE | `/api/checkins/:id/photos(/:photoId)` | logged in | Add or remove a photo |
+| GET | `/api/progress?today=` | logged in | Stats, passport, badges, weekly challenges, streaks |
+| POST | `/api/progress/practice` | logged in | Phrases practised today |
+| GET | `/api/journal` | logged in | Journal pages |
+| PUT / DELETE | `/api/journal/:date` | logged in | Write or delete a day's page |
+| POST | `/api/trips/:id/finish?today=` | owner | Finish a trip (+50 XP, stamps, badges) |
+| GET | `/api/trips/:id/recap` | owner | The trip's recap |
 
 Every trip endpoint answers with the whole updated trip, so the app always shows exactly what was saved.
 
@@ -144,6 +157,26 @@ Every trip endpoint answers with the whole updated trip, so the app always shows
   Frankfurter (European Central Bank) as a backup. No API key is needed. The server keeps them
   for 6 hours, so the providers are called only a few times a day.
 - Planning a trip earns 20 XP; deleting it takes the XP back.
+
+## XP, badges and the eco score
+
+| Action | XP |
+| --- | --- |
+| Plan a trip | 20 (taken back if deleted) |
+| Check in (up to 10 a day) | 10, +30 for a new country, +10 for a new city |
+| Add a photo to a check-in | 5 |
+| Journal page (once a day) / practise phrases (once a day) | 5 |
+| Finish a trip | 50 |
+| Earn a badge | 25 |
+| Complete a weekly challenge | 40 |
+
+Every 100 XP is a level. Badges and weekly challenges (three a week, new every Monday) are
+worked out from your saved data in `server/src/services/progress.ts`, so they always match it.
+
+The **eco score** (0–100) compares a trip's emissions with driving the same distance alone,
+using a simple table of kg CO₂ per passenger-km in `shared/src/journeys.ts`
+(walk/bike 0, train 0.035, bus 0.1, car 0.17, plane 0.25 and so on). It is for comparing
+choices, not exact accounting.
 
 ## Where the map and guide data comes from
 
@@ -158,6 +191,7 @@ All free, and none of them need an account (except the optional routing key):
 | Map pictures | [CARTO basemaps](https://carto.com/attributions) | Free with attribution (non-commercial) |
 | Country shapes | Natural Earth via [world-atlas](https://github.com/topojson/world-atlas) | Public domain |
 | Routes (optional) | [OpenRouteService](https://openrouteservice.org) | Free key, 2,000 a day |
+| Place names for check-ins | [Nominatim](https://nominatim.org) (OpenStreetMap) | ODbL; at most 1 request a second |
 
 The server caches every answer (guides for a day, weather for 30 minutes, nearby places for
 10 minutes) so the app stays well inside these services' fair-use limits. The app shows the

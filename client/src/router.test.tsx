@@ -35,6 +35,7 @@ const USER: PublicUser = {
   onboardingCompleted: true,
   visitedCountries: [],
   wishlistCountries: [],
+  hideExactLocations: false,
   xp: 150,
   level: 2,
   createdAt: '2026-10-01T00:00:00.000Z',

@@ -3,7 +3,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
-import { ArrowLeft, Eye, EyeOff, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, MapPinOff, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import {
@@ -41,6 +41,7 @@ export default function SettingsPage() {
         <h1 className="text-4xl font-semibold sm:text-5xl">Settings</h1>
       </div>
       <ProfileSection user={user} />
+      <PrivacySection user={user} />
       <PasswordSection />
       <DangerZone />
     </div>
@@ -190,6 +191,90 @@ function ProfileSection({ user }: { user: PublicUser }) {
           <Save /> Save changes
         </Button>
       </form>
+    </Section>
+  );
+}
+
+/* ---------------- Privacy ---------------- */
+
+function PrivacySection({ user }: { user: PublicUser }) {
+  const setUser = useSetUser();
+  const queryClient = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+
+  const toggle = useMutation({
+    mutationFn: (hide: boolean) => api.users.update({ hideExactLocations: hide }),
+    onSuccess: ({ user: updated }) => {
+      setUser(updated);
+      toast.success(updated.hideExactLocations ? 'New check-ins will be about 1 km off' : 'Check-ins will be exact again');
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const wipe = useMutation({
+    mutationFn: api.checkins.removeAll,
+    onSuccess: ({ user: updated, deleted }) => {
+      setUser(updated);
+      setConfirm(false);
+      for (const key of [['checkins'], ['progress'], ['map', 'layers'], ['trips']]) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
+      toast(`Deleted ${deleted} ${deleted === 1 ? 'check-in' : 'check-ins'} and their photos`);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const hidden = user.hideExactLocations;
+
+  return (
+    <Section title="Privacy" description="Control what your check-ins remember about where you were.">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={hidden}
+        disabled={toggle.isPending}
+        onClick={() => toggle.mutate(!hidden)}
+        className="flex items-center gap-4 rounded-2xl border border-line p-4 text-left hover:bg-surface-2/50"
+      >
+        <MapPinOff className={cn('size-5', hidden ? 'text-accent' : 'text-muted')} />
+        <span className="flex-1">
+          <span className="block font-semibold">Hide exact locations</span>
+          <span className="block text-sm text-muted">
+            Save new check-ins about 1 km from where you really are. Place names stay the same.
+          </span>
+        </span>
+        <span aria-hidden className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', hidden ? 'bg-accent' : 'bg-line')}>
+          <span className={cn('absolute top-1 size-5 rounded-full bg-white shadow transition-[left]', hidden ? 'left-6' : 'left-1')} />
+        </span>
+      </button>
+
+      <div className="flex flex-col gap-2">
+        <p className="font-semibold">Location history</p>
+        <p className="text-sm text-muted">
+          Delete every check-in and its photos. The XP they earned is taken back; badges you have earned stay.
+          Trips are private to you.
+        </p>
+        <Button variant="danger" className="self-start" onClick={() => setConfirm(true)}>
+          <Trash2 /> Delete location history
+        </Button>
+      </div>
+
+      <Modal
+        open={confirm}
+        onOpenChange={setConfirm}
+        title="Delete all check-ins?"
+        description="Every check-in, its photos and its place on your map will be gone. This cannot be undone."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirm(false)}>
+              Keep them
+            </Button>
+            <Button variant="danger" loading={wipe.isPending} onClick={() => wipe.mutate()}>
+              Delete everything
+            </Button>
+          </>
+        }
+      />
     </Section>
   );
 }

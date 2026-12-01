@@ -2,12 +2,17 @@ import type { Types } from 'mongoose';
 import {
   XP_PER_LEVEL,
   type AdminUserRow,
+  type CheckIn,
+  type CheckInPhoto,
+  type JournalEntry,
   type PublicUser,
   type SavedPlace,
   type Trip,
   type TripCover,
   type TripSummary,
 } from '@tt/shared';
+import type { CheckInDocument } from '../models/CheckIn';
+import type { JournalEntryDocument } from '../models/JournalEntry';
 import type { SavedPlaceDocument } from '../models/SavedPlace';
 import type { TripDocument } from '../models/Trip';
 import type { UserDocument } from '../models/User';
@@ -33,6 +38,7 @@ export function toPublicUser(user: UserDocument): PublicUser {
     onboardingCompleted: user.onboardingCompleted,
     visitedCountries: [...(user.visitedCountries ?? [])],
     wishlistCountries: [...(user.wishlistCountries ?? [])],
+    hideExactLocations: user.hideExactLocations ?? false,
     xp: user.xp,
     level: levelForXp(user.xp),
     createdAt: user.createdAt.toISOString(),
@@ -64,6 +70,7 @@ export function toTrip(trip: TripDocument): Trip {
     budget: trip.budget,
     travelers: trip.travelers,
     cover: trip.cover,
+    finishedAt: trip.finishedAt ? trip.finishedAt.toISOString() : null,
     lat: trip.lat ?? null,
     lng: trip.lng ?? null,
     timezone: trip.timezone ?? null,
@@ -122,6 +129,7 @@ export interface TripSummaryRow {
   budget: number;
   travelers: number;
   cover: TripCover;
+  finishedAt: Date | null;
   lat: number | null;
   lng: number | null;
   timezone: string | null;
@@ -146,6 +154,7 @@ export function toTripSummary(row: TripSummaryRow): TripSummary {
     budget: row.budget ?? 0,
     travelers: row.travelers ?? 1,
     cover: row.cover ?? 'sunset',
+    finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
     lat: row.lat ?? null,
     lng: row.lng ?? null,
     timezone: row.timezone ?? null,
@@ -169,5 +178,54 @@ export function toSavedPlace(place: SavedPlaceDocument): SavedPlace {
     ref: place.ref,
     link: place.link ?? null,
     createdAt: place.createdAt.toISOString(),
+  };
+}
+
+/** Cloudinary resizes on the fly: a square thumbnail and a screen-sized version. */
+export function photoUrls(url: string): Omit<CheckInPhoto, 'id'> {
+  return {
+    url: url.replace('/upload/', '/upload/c_limit,w_1600,f_auto,q_auto/'),
+    thumbUrl: url.replace('/upload/', '/upload/c_fill,w_400,h_400,f_auto,q_auto/'),
+  };
+}
+
+/** Works for both full documents and plain objects from .lean(). */
+type CheckInLike = Pick<
+  CheckInDocument,
+  'placeName' | 'city' | 'countryCode' | 'lat' | 'lng' | 'note' | 'mode' | 'distanceKm' | 'co2Kg' | 'localDate' | 'localTime' | 'createdAt'
+> & {
+  _id: Types.ObjectId;
+  tripId?: Types.ObjectId | null;
+  photos: { _id: Types.ObjectId; url: string }[];
+};
+
+export function toCheckIn(c: CheckInLike): CheckIn {
+  return {
+    id: c._id.toString(),
+    tripId: c.tripId ? c.tripId.toString() : null,
+    placeName: c.placeName,
+    city: c.city ?? '',
+    countryCode: c.countryCode ?? null,
+    lat: c.lat,
+    lng: c.lng,
+    note: c.note ?? '',
+    mode: c.mode,
+    distanceKm: c.distanceKm ?? 0,
+    co2Kg: c.co2Kg ?? 0,
+    localDate: c.localDate,
+    localTime: c.localTime,
+    photos: (c.photos ?? []).map((p) => ({ id: p._id.toString(), ...photoUrls(p.url) })),
+    createdAt: c.createdAt.toISOString(),
+  };
+}
+
+export function toJournalEntry(e: JournalEntryDocument): JournalEntry {
+  return {
+    id: e.id as string,
+    date: e.date,
+    text: e.text,
+    mood: e.mood,
+    tripId: e.tripId ? e.tripId.toString() : null,
+    updatedAt: e.updatedAt.toISOString(),
   };
 }

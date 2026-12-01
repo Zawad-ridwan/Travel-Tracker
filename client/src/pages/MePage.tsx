@@ -16,21 +16,23 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { countryName, TRAVEL_STYLES, type PublicUser } from '@tt/shared';
-import { ComingSoon } from '@/components/ComingSoon';
 import { PageHeader } from '@/components/PageHeader';
 import { Badge, buttonVariants, Button, Card, CardContent, Skeleton, Stamp } from '@/components/ui';
 import { AvatarUploader } from '@/features/auth/AvatarUploader';
+import { ProgressSections } from '@/features/journeys/ProgressSections';
 import { useAuth, useLogout } from '@/features/auth/useAuth';
 import { PREVIEW_STAMPS } from '@/data/sample';
 import { cn } from '@/lib/cn';
 import { countryFlag, formatDate, levelProgress, levelTitle } from '@/lib/format';
 
+/** What members get, shown to visitors. */
 const UPCOMING = [
   { icon: MapPin, title: 'One-tap check-ins', description: 'Stamp a place the moment you arrive.' },
   { icon: Footprints, title: 'My Journeys', description: 'Your route on a map and a timeline of every trip.' },
-  { icon: Award, title: 'Badges', description: 'Earn badges as you plan, travel and share.' },
-  { icon: TrendingUp, title: 'Travel stats', description: 'Countries, km travelled, days abroad.' },
+  { icon: Award, title: 'Badges and challenges', description: 'Earn badges and XP as you plan and travel.' },
+  { icon: TrendingUp, title: 'Travel stats', description: 'Countries, cities, km travelled, days abroad.' },
   { icon: History, title: 'Trip recaps', description: 'A shareable card for every finished trip.' },
+  { icon: Sparkles, title: 'Journal and streaks', description: 'A page a day keeps the memories.' },
 ];
 
 export default function MePage() {
@@ -180,62 +182,7 @@ function Profile({ user }: { user: PublicUser }) {
         </Card>
       )}
 
-      {/* Passport */}
-      <Card className="overflow-hidden">
-        <div className="grid md:grid-cols-[1fr_2fr]">
-          <div className="flex flex-col justify-between gap-6 bg-primary p-6 text-primary-fg sm:p-8">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.25em] opacity-80">Passport</p>
-              <h2 className="mt-2 text-3xl font-semibold text-primary-fg">{user.name}</h2>
-            </div>
-            <div className="flex flex-col gap-3">
-              <p className="text-sm opacity-90">
-                {user.visitedCountries.length > 0
-                  ? `${user.visitedCountries.length} ${user.visitedCountries.length === 1 ? 'country' : 'countries'} stamped. Check-ins add more in Phase 4.`
-                  : 'Mark the countries you have been to on the Map to collect stamps.'}
-              </p>
-              <Link to="/map" className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'self-start text-ink')}>
-                <MapPin /> Open the scratch map
-              </Link>
-            </div>
-          </div>
-          <div className="paper-dots grid grid-cols-3 place-items-center gap-4 p-6 sm:p-8">
-            {user.homeCountry && (
-              <Stamp
-                title={countryName(user.homeCountry) ?? user.homeCountry}
-                label="Home"
-                caption={formatDate(user.createdAt, { month: 'short', year: 'numeric' })}
-                tone="accent"
-                size="sm"
-                rotate={-6}
-                animate
-              />
-            )}
-            {user.visitedCountries
-              .filter((code) => code !== user.homeCountry)
-              .slice(0, user.homeCountry ? 5 : 6)
-              .map((code, i) => {
-                const look = PREVIEW_STAMPS[i % PREVIEW_STAMPS.length]!;
-                return (
-                  <Stamp
-                    key={code}
-                    title={countryName(code) ?? code}
-                    label="Visited"
-                    tone={look.tone}
-                    rotate={look.rotate}
-                    size="sm"
-                  />
-                );
-              })}
-            {PREVIEW_STAMPS.slice(
-              0,
-              Math.max(0, 6 - (user.homeCountry ? 1 : 0) - user.visitedCountries.filter((c) => c !== user.homeCountry).length),
-            ).map((s, i) => (
-              <Stamp key={`locked-${i}`} title="?" label="Next" tone={s.tone} rotate={s.rotate} size="sm" locked />
-            ))}
-          </div>
-        </div>
-      </Card>
+      <ProgressSections user={user} />
 
       {user.role === 'admin' && (
         <Link
@@ -245,8 +192,6 @@ function Profile({ user }: { user: PublicUser }) {
           <Shield /> Open the admin dashboard
         </Link>
       )}
-
-      <ComingSoon phase={4} features={UPCOMING} />
     </div>
   );
 }
@@ -298,7 +243,19 @@ function GuestPassport() {
           </div>
         </div>
       </Card>
-      <ComingSoon phase={4} features={UPCOMING} />
+      <Card>
+        <CardContent className="grid gap-4 sm:grid-cols-3">
+          {UPCOMING.map(({ icon: Icon, title, description }) => (
+            <div key={title} className="flex gap-3">
+              <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
+              <div>
+                <p className="font-semibold">{title}</p>
+                <p className="text-sm text-muted">{description}</p>
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -9,6 +9,17 @@ import {
   type CreateItemInput,
   type CreatePackingInput,
   type CreateTripInput,
+  type CheckInListResponse,
+  type CheckInResponse,
+  type CreateCheckInInput,
+  type FinishTripResponse,
+  type JournalEntryInput,
+  type JournalEntryResponse,
+  type JournalListResponse,
+  type LocateResponse,
+  type ProgressResponse,
+  type RecapResponse,
+  type UpdateCheckInInput,
   type CountryStatus,
   type DestinationResponse,
   type DirectionsInput,
@@ -209,6 +220,9 @@ export const api = {
       apiFetch<TripResponse>(`/trips/${id}`, { method: 'PATCH', body: data }),
     remove: (id: string) => apiFetch<MessageResponse>(`/trips/${id}`, { method: 'DELETE' }),
     downloadCalendar: (id: string) => apiDownload(`/trips/${id}/calendar.ics`, 'trip.ics'),
+    recap: (id: string) => apiFetch<RecapResponse>(`/trips/${id}/recap`),
+    finish: (id: string, today: string) =>
+      apiFetch<FinishTripResponse>(`/trips/${id}/finish?today=${today}`, { method: 'POST' }),
 
     addItem: (id: string, data: CreateItemInput) =>
       apiFetch<TripResponse>(`/trips/${id}/items`, { method: 'POST', body: data }),
@@ -265,6 +279,36 @@ export const api = {
 
   map: {
     layers: () => apiFetch<MapLayersResponse>('/map'),
+  },
+
+  checkins: {
+    list: (tripId?: string) =>
+      apiFetch<CheckInListResponse>(`/checkins${tripId ? `?tripId=${tripId}` : ''}`),
+    locate: (lat: number, lng: number) => apiFetch<LocateResponse>(`/checkins/locate?lat=${lat}&lng=${lng}`),
+    create: (data: CreateCheckInInput) => apiFetch<CheckInResponse>('/checkins', { method: 'POST', body: data }),
+    update: (id: string, data: UpdateCheckInInput) =>
+      apiFetch<CheckInResponse>(`/checkins/${id}`, { method: 'PATCH', body: data }),
+    remove: (id: string) => apiFetch<UserResponse>(`/checkins/${id}`, { method: 'DELETE' }),
+    removeAll: () => apiFetch<UserResponse & { deleted: number }>('/checkins', { method: 'DELETE' }),
+    addPhoto: (id: string, photo: Blob) => {
+      const form = new FormData();
+      form.append('photo', photo, 'photo.jpg');
+      return apiFetch<CheckInResponse>(`/checkins/${id}/photos`, { method: 'POST', body: form });
+    },
+    removePhoto: (id: string, photoId: string) =>
+      apiFetch<CheckInResponse>(`/checkins/${id}/photos/${photoId}`, { method: 'DELETE' }),
+  },
+
+  progress: {
+    get: (today: string) => apiFetch<ProgressResponse>(`/progress?today=${today}`),
+    practice: (date: string) => apiFetch<ProgressResponse>('/progress/practice', { method: 'POST', body: { date } }),
+  },
+
+  journal: {
+    list: () => apiFetch<JournalListResponse>('/journal'),
+    save: (date: string, data: JournalEntryInput) =>
+      apiFetch<JournalEntryResponse>(`/journal/${date}`, { method: 'PUT', body: data }),
+    remove: (date: string) => apiFetch<UserResponse>(`/journal/${date}`, { method: 'DELETE' }),
   },
 
   admin: {

@@ -67,8 +67,9 @@ export interface ITrip {
   items: ITripItem[];
   expenses: IExpense[];
   packing: IPackingItem[];
-  /** XP given for planning this trip; taken back if it is deleted. */
+  /** XP given for planning (and finishing) this trip; taken back if it is deleted. */
   xpAwarded: number;
+  finishedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -135,6 +136,7 @@ const tripSchema = new Schema<ITrip, TripModel>(
     expenses: { type: [expenseSchema], default: [] },
     packing: { type: [packingSchema], default: [] },
     xpAwarded: { type: Number, default: 0 },
+    finishedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

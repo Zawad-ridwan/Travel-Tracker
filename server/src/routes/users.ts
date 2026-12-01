@@ -20,6 +20,8 @@ import { requireAuth } from '../middleware/auth';
 import { HttpError } from '../middleware/errors';
 import { Session } from '../models/Session';
 import { Token } from '../models/Token';
+import { CheckIn } from '../models/CheckIn';
+import { JournalEntry } from '../models/JournalEntry';
 import { SavedPlace } from '../models/SavedPlace';
 import { Trip } from '../models/Trip';
 import { User } from '../models/User';
@@ -160,7 +162,11 @@ usersRouter.delete('/me', async (req, res) => {
   }
 
   if (user.avatarPublicId) await deleteImage(user.avatarPublicId);
+  const photos = await CheckIn.find({ userId: user._id }).select('photos.publicId').lean();
+  await Promise.all(photos.flatMap((c) => c.photos.map((p) => deleteImage(p.publicId))));
   await Promise.all([
+    CheckIn.deleteMany({ userId: user._id }),
+    JournalEntry.deleteMany({ userId: user._id }),
     Session.deleteMany({ userId: user._id }),
     Token.deleteMany({ userId: user._id }),
     Trip.deleteMany({ ownerId: user._id }),

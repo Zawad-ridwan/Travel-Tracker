@@ -239,6 +239,9 @@
 .tt-route {
   stroke: var(--primary);
 }
+.tt-route--accent {
+  stroke: var(--accent);
+}
 
 /* Scratch map */
 .tt-country {

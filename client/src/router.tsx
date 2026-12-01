@@ -11,7 +11,9 @@ import MapPage from '@/pages/MapPage';
 import MePage from '@/pages/MePage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import OnboardingPage from '@/pages/OnboardingPage';
+import JourneysPage from '@/pages/JourneysPage';
 import PlacePage from '@/pages/PlacePage';
+import RecapPage from '@/pages/RecapPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import SettingsPage from '@/pages/SettingsPage';
 import SignupPage from '@/pages/SignupPage';
@@ -29,6 +31,7 @@ export const routes: RouteObject[] = [
       { path: 'trips', element: <TripsPage /> },
       { path: 'map', element: <MapPage /> },
       { path: 'places/:placeId', element: <PlacePage /> },
+      { path: 'journeys', element: <JourneysPage /> },
       { path: 'community', element: <CommunityPage /> },
       { path: 'me', element: <MePage /> },
       { path: 'styleguide', element: <StyleguidePage /> },
@@ -37,6 +40,7 @@ export const routes: RouteObject[] = [
         element: <RequireAuth />,
         children: [
           { path: 'trips/:tripId', element: <TripPage /> },
+          { path: 'trips/:tripId/recap', element: <RecapPage /> },
           { path: 'me/settings', element: <SettingsPage /> },
         ],
       },

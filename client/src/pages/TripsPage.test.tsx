@@ -18,6 +18,7 @@ function summary(id: string, title: string, startOffset: number, length: number)
     budget: 100000,
     travelers: 2,
     cover: 'ocean',
+    finishedAt: null,
     lat: null,
     lng: null,
     timezone: null,
