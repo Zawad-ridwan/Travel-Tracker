@@ -3,7 +3,7 @@ import { env } from '../config/env';
 import { HttpError } from '../middleware/errors';
 
 /** Free services ask apps to say who they are. */
-export const USER_AGENT = `${APP_NAME.replace(/\s/g, '')}/0.4 (+${env.APP_URL})`;
+export const USER_AGENT = `${APP_NAME.replace(/\s/g, '')}/0.5 (+${env.APP_URL})`;
 
 interface FetchOptions {
   /** Shown to the user if the service fails, e.g. "The weather service". */

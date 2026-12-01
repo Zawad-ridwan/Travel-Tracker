@@ -69,9 +69,10 @@ To send real emails (300 a day free):
 Emails from a Gmail address sent through Brevo may land in spam. That is fine for a project; a
 custom domain fixes it later.
 
-## Step 4 — Cloudinary (profile photos) — optional
+## Step 4 — Cloudinary (profile and check-in photos) — optional
 
-Without it, everything works except uploading a profile photo (the app shows initials instead).
+Without it, everything works except uploading photos: profile photos (the app shows initials
+instead) and photos on check-ins.
 
 1. Sign up at <https://cloudinary.com/users/register_free>.
 2. On the dashboard (**Programmable Media → Dashboard**), copy **Cloud name**, **API Key** and
@@ -129,5 +130,6 @@ This uses the database in `server/.env`, so it also works for the live site's da
 | Tests are slow the first time | They download a small MongoDB for testing (~100 MB) once. |
 | Sign-up works but no email arrives | Without Brevo, look in the terminal for the link. With Brevo, check spam and that the sender is confirmed. |
 | "… is not answering right now" on a guide, the weather or the map | One of the free data services (Wikipedia, Open-Meteo, OpenStreetMap's Overpass) is busy or blocked by your network. Wait a minute and try again. |
+| Check-in can't find where you are | The browser needs permission to use your location (and HTTPS once the site is online). You can also search for the city instead. |
 | The map is grey | Map pictures come from CARTO. Check your internet connection or ad blocker. |
 | "Exchange rates are unavailable" | The server could not reach open.er-api.com or api.frankfurter.dev (a firewall or no internet). Expenses in the trip's own currency still work. |

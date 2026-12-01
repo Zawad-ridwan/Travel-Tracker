@@ -1,6 +1,6 @@
 import { Link, NavLink, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
-import { LogIn, LogOut, Plus, Shield, Wrench, type LucideIcon } from 'lucide-react';
+import { Footprints, LogIn, LogOut, Plus, Shield, Wrench, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Logo } from '@/components/brand/Logo';
 import { Avatar, buttonVariants } from '@/components/ui';
@@ -61,6 +61,7 @@ export function Sidebar() {
         {NAV_ITEMS.map((item) => (
           <SideLink key={item.to} {...item} />
         ))}
+        <SideLink to="/journeys" label="Journeys" icon={Footprints} />
         {isAdmin && <SideLink to="/admin" label="Admin" icon={Shield} />}
       </nav>
 

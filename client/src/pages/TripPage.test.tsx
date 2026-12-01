@@ -15,6 +15,7 @@ const TRIP: Trip = {
   budget: 10000,
   travelers: 1,
   cover: 'sunset',
+  finishedAt: null,
   lat: null,
   lng: null,
   timezone: null,

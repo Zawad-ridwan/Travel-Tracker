@@ -19,6 +19,13 @@ export interface IUser {
   /** Countries marked on the scratch map (ISO codes). */
   visitedCountries: string[];
   wishlistCountries: string[];
+  hideExactLocations: boolean;
+  /** Badges earned, with when. */
+  badges: { id: string; earnedAt: Date }[];
+  /** Weekly challenges already rewarded, as "2026-10-12:checkin-3". */
+  completedChallenges: string[];
+  /** Days (YYYY-MM-DD) the phrasebook was practised. */
+  practiceDays: string[];
   xp: number;
   lastLoginAt: Date | null;
   createdAt: Date;
@@ -44,6 +51,13 @@ const userSchema = new Schema<IUser>(
     onboardingCompleted: { type: Boolean, default: false },
     visitedCountries: { type: [String], default: [] },
     wishlistCountries: { type: [String], default: [] },
+    hideExactLocations: { type: Boolean, default: false },
+    badges: {
+      type: [{ _id: false, id: { type: String, required: true }, earnedAt: { type: Date, required: true } }],
+      default: [],
+    },
+    completedChallenges: { type: [String], default: [] },
+    practiceDays: { type: [String], default: [] },
     xp: { type: Number, default: 0, min: 0 },
     lastLoginAt: { type: Date, default: null },
   },

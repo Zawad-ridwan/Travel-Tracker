@@ -16,18 +16,23 @@ import {
   updateItemSchema,
   updatePackingSchema,
   updateTripSchema,
+  JOURNEY_XP,
   XP_REWARDS,
+  type FinishTripResponse,
   type PackingCategory,
   type PackingTemplate,
   type TripListResponse,
   type TripResponse,
 } from '@tt/shared';
 import { convert, getRates } from '../lib/currency';
+import { buildRecap } from '../services/recap';
+import { emptyRewards, evaluate } from '../services/progress';
 import { buildTripCalendar, calendarFileName } from '../lib/ics';
 import { toTrip, toTripSummary, type TripSummaryRow } from '../lib/serialize';
 import { parse } from '../lib/validate';
 import { requireAuth } from '../middleware/auth';
 import { HttpError } from '../middleware/errors';
+import { CheckIn } from '../models/CheckIn';
 import { Trip, type TripDocument } from '../models/Trip';
 import { User } from '../models/User';
 
@@ -161,6 +166,7 @@ tripsRouter.get('/', async (req, res) => {
         budget: 1,
         travelers: 1,
         cover: 1,
+        finishedAt: 1,
         lat: 1,
         lng: 1,
         timezone: 1,
@@ -267,6 +273,8 @@ tripsRouter.patch('/:id', async (req, res) => {
 tripsRouter.delete('/:id', async (req, res) => {
   const trip = await loadTrip(req.auth!.userId, req.params.id);
   await trip.deleteOne();
+  // Check-ins are memories: they stay, just no longer linked to the trip
+  await CheckIn.updateMany({ tripId: trip._id }, { tripId: null });
 
   if (trip.xpAwarded > 0) {
     const user = await User.findById(req.auth!.userId);
@@ -285,6 +293,52 @@ tripsRouter.get('/:id/calendar.ics', async (req, res) => {
     .attachment(calendarFileName(trip.title))
     .type('text/calendar; charset=utf-8')
     .send(buildTripCalendar(trip));
+});
+
+/** GET /api/trips/:id/recap — the trip's story (ready any time; best once it is finished). */
+tripsRouter.get('/:id/recap', async (req, res) => {
+  const trip = await loadTrip(req.auth!.userId, req.params.id);
+  res.json(await buildRecap(trip));
+});
+
+/**
+ * POST /api/trips/:id/finish?today= — close the trip: +50 XP once, its countries go on the
+ * scratch map, and badges are checked. Answers with the recap and what was earned.
+ */
+tripsRouter.post('/:id/finish', async (req, res) => {
+  const trip = await loadTrip(req.auth!.userId, req.params.id);
+  const today =
+    typeof req.query.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.today)
+      ? req.query.today
+      : new Date().toISOString().slice(0, 10);
+  if (trip.startDate > today) {
+    throw new HttpError(400, 'This trip has not started yet', 'NOT_STARTED');
+  }
+
+  const user = await User.findById(req.auth!.userId);
+  if (!user) throw new HttpError(401, 'Please log in to continue', 'UNAUTHENTICATED');
+  const xpBefore = user.xp;
+  const rewards = emptyRewards();
+
+  if (!trip.finishedAt) {
+    trip.finishedAt = new Date();
+    trip.xpAwarded += JOURNEY_XP.finishTrip;
+    await trip.save();
+    user.xp += JOURNEY_XP.finishTrip;
+    rewards.xp = JOURNEY_XP.finishTrip;
+  }
+
+  const recap = await buildRecap(trip);
+  // The trip's countries go on the scratch map
+  const add = recap.countries.filter((c) => !user.visitedCountries.includes(c));
+  if (add.length > 0) {
+    user.visitedCountries = [...user.visitedCountries, ...add];
+    user.wishlistCountries = user.wishlistCountries.filter((c) => !add.includes(c));
+  }
+
+  const progress = await evaluate(user, today, rewards, xpBefore);
+  const body: FinishTripResponse = { recap, rewards: progress.rewards, user: progress.user };
+  res.json(body);
 });
 
 /* ---------------- Itinerary ---------------- */

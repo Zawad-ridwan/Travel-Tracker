@@ -18,6 +18,7 @@ export const updateProfileSchema = z
     travelStyles: z.array(z.enum(TRAVEL_STYLE_IDS)).max(5, 'Pick up to 5'),
     dreamDestination: z.string().trim().max(80, 'Use 80 characters or fewer'),
     profileVisibility: profileVisibilitySchema,
+    hideExactLocations: z.boolean(),
   })
   .partial()
   .strict();

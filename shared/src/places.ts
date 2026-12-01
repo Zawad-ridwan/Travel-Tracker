@@ -220,6 +220,8 @@ export interface MapLayersResponse {
     date: string | null;
   }[];
   saved: SavedPlace[];
+  /** Check-ins, oldest first (drawn as journey lines per trip). */
+  checkIns: { id: string; tripId: string | null; placeName: string; lat: number; lng: number; localDate: string }[];
   countries: {
     /** Marked by the user. */
     visited: string[];

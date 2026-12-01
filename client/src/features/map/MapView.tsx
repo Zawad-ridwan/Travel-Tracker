@@ -25,6 +25,8 @@ export interface MapViewProps {
   line?: [number, number][];
   /** Dashed line = an estimate (straight lines). */
   dashed?: boolean;
+  /** More lines, e.g. one journey per trip. */
+  lines?: { id: string; points: [number, number][]; dashed?: boolean; tone?: 'primary' | 'accent' }[];
   /** Where to look when there is nothing to fit. */
   center?: [number, number];
   zoom?: number;
@@ -56,6 +58,7 @@ export default function MapView({
   markers = [],
   line,
   dashed = false,
+  lines = [],
   center = [20, 0],
   zoom = 2,
   you,
@@ -67,6 +70,7 @@ export default function MapView({
   const points: [number, number][] = [
     ...markers.map((m) => [m.lat, m.lng] as [number, number]),
     ...(line ?? []),
+    ...lines.flatMap((l) => l.points),
     ...(you ? [[you.lat, you.lng] as [number, number]] : []),
   ];
 
@@ -81,6 +85,22 @@ export default function MapView({
             // The colour comes from CSS (.tt-route) so it follows the theme
             pathOptions={{ className: 'tt-route', color: '#c8492f', weight: 5, opacity: 0.85, dashArray: dashed ? '8 10' : undefined }}
           />
+        )}
+        {lines.map(
+          (l) =>
+            l.points.length > 1 && (
+              <Polyline
+                key={l.id}
+                positions={l.points}
+                pathOptions={{
+                  className: l.tone === 'accent' ? 'tt-route tt-route--accent' : 'tt-route',
+                  color: '#c8492f',
+                  weight: 4,
+                  opacity: 0.8,
+                  dashArray: l.dashed ? '6 8' : undefined,
+                }}
+              />
+            ),
         )}
         {markers.map((m) => (
           <Marker key={m.id} position={[m.lat, m.lng]} icon={pinIcon(m.tone ?? 'primary', m.label)} title={m.title} alt={m.title}>

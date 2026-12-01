@@ -24,8 +24,9 @@ const GOOGLE_MODE: Record<RouteProfile | 'transit', string> = {
 type Stop = TripItem & { lat: number; lng: number };
 
 /** The same route in Google Maps (for turn-by-turn directions and public transport). */
-function googleMapsLink(stops: { lat: number; lng: number }[], mode: RouteProfile | 'transit') {
-  if (stops.length === 0) return 'https://www.google.com/maps';
+function googleMapsLink(stops: { lat: number; lng: number }[], mode: RouteProfile | 'transit'): string | null {
+  // A route needs a start and an end
+  if (stops.length < 2) return null;
   const at = (s: { lat: number; lng: number }) => `${s.lat},${s.lng}`;
   const params = new URLSearchParams({
     api: '1',
@@ -58,6 +59,8 @@ export function RouteModal({ title, stops, onClose }: RouteModalProps) {
     staleTime: Infinity,
   });
   const data = route.data;
+  const directions = googleMapsLink(points, profile);
+  const transit = googleMapsLink(points, 'transit');
 
   return (
     <Modal open={title !== null} onOpenChange={(open) => !open && onClose()} title={title ?? 'Route'} className="max-w-3xl">
@@ -71,7 +74,7 @@ export function RouteModal({ title, stops, onClose }: RouteModalProps) {
           markers={stops.map((s, i) => ({ id: s.id, lat: s.lat, lng: s.lng, label: String(i + 1), title: s.title }))}
         />
 
-        {route.isPending ? (
+        {points.length < 2 ? null : route.isPending ? (
           <Skeleton className="h-24 w-full" />
         ) : route.error ? (
           <p className="text-danger">{route.error.message}</p>
@@ -113,14 +116,18 @@ export function RouteModal({ title, stops, onClose }: RouteModalProps) {
           )
         )}
 
-        <div className="flex flex-wrap gap-2">
-          <a href={googleMapsLink(points, profile)} target="_blank" rel="noreferrer" className="tt-popup-btn">
-            <ExternalLink className="size-4" /> Directions in Google Maps
-          </a>
-          <a href={googleMapsLink(points, 'transit')} target="_blank" rel="noreferrer" className="tt-popup-btn">
-            <TrainFront className="size-4" /> Public transport
-          </a>
-        </div>
+        {directions && transit ? (
+          <div className="flex flex-wrap gap-2">
+            <a href={directions} target="_blank" rel="noreferrer" className="tt-popup-btn">
+              <ExternalLink className="size-4" /> Directions in Google Maps
+            </a>
+            <a href={transit} target="_blank" rel="noreferrer" className="tt-popup-btn">
+              <TrainFront className="size-4" /> Public transport
+            </a>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">Add at least two plans with a place to see a route.</p>
+        )}
       </div>
     </Modal>
   );

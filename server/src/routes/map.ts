@@ -3,6 +3,7 @@ import { todayIso, type MapLayersResponse } from '@tt/shared';
 import { toSavedPlace } from '../lib/serialize';
 import { requireAuth } from '../middleware/auth';
 import { HttpError } from '../middleware/errors';
+import { CheckIn } from '../models/CheckIn';
 import { SavedPlace } from '../models/SavedPlace';
 import { Trip } from '../models/Trip';
 import { User } from '../models/User';
@@ -15,10 +16,11 @@ mapRouter.use(requireAuth);
 /** GET /api/map — trips, plans with a location, the wishlist and countries. */
 mapRouter.get('/', async (req, res) => {
   const userId = req.auth!.userId;
-  const [user, trips, saved] = await Promise.all([
+  const [user, trips, saved, checkIns] = await Promise.all([
     User.findById(userId),
     Trip.find({ ownerId: userId }).select('title countryCode startDate endDate lat lng items').lean(),
     SavedPlace.find({ userId }).sort({ createdAt: -1 }).limit(500),
+    CheckIn.find({ userId }).select('tripId placeName lat lng localDate').sort({ createdAt: 1 }).limit(2000).lean(),
   ]);
   if (!user) throw new HttpError(401, 'Please log in to continue', 'UNAUTHENTICATED');
 
@@ -49,6 +51,14 @@ mapRouter.get('/', async (req, res) => {
       ),
     ),
     saved: saved.map(toSavedPlace),
+    checkIns: checkIns.map((c) => ({
+      id: c._id.toString(),
+      tripId: c.tripId ? c.tripId.toString() : null,
+      placeName: c.placeName,
+      lat: c.lat,
+      lng: c.lng,
+      localDate: c.localDate,
+    })),
     countries: {
       visited: [...user.visitedCountries],
       wishlist: [...user.wishlistCountries],

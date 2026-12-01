@@ -16,15 +16,16 @@ import type { MapMarker } from '@/features/map/MapView';
 import { AddToTripModal, type PlanDraft } from '@/features/places/AddToTripModal';
 import { useMapLayers, useNearby, useSetCountry, useToggleSaved } from '@/features/places/usePlaces';
 import { cn } from '@/lib/cn';
-import { countryFlag, formatDateRange, formatDistance } from '@/lib/format';
+import { countryFlag, formatDateRange, formatDay, formatDistance } from '@/lib/format';
 
-type LayerId = 'countries' | 'trips' | 'plans' | 'saved';
+type LayerId = 'countries' | 'trips' | 'plans' | 'saved' | 'checkins';
 
 const LAYERS: { id: LayerId; label: string }[] = [
   { id: 'countries', label: 'Countries' },
   { id: 'trips', label: 'Trips' },
   { id: 'plans', label: 'Plans' },
   { id: 'saved', label: 'Wishlist' },
+  { id: 'checkins', label: 'Check-ins' },
 ];
 
 const NEARBY_EMOJI: Record<NearbyCategory, string> = {
@@ -45,7 +46,7 @@ export default function MapPage() {
   const setCountry = useSetCountry();
   const { remove } = useToggleSaved();
 
-  const [shown, setShown] = useState<Set<LayerId>>(new Set(['countries', 'trips', 'plans', 'saved']));
+  const [shown, setShown] = useState<Set<LayerId>>(new Set(['countries', 'trips', 'plans', 'saved', 'checkins']));
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
@@ -158,6 +159,36 @@ export default function MapPage() {
       });
     }
   }
+  if (layers && shown.has('checkins')) {
+    for (const c of layers.checkIns) {
+      markers.push({
+        id: `checkin-${c.id}`,
+        lat: c.lat,
+        lng: c.lng,
+        tone: 'accent',
+        label: '📍',
+        title: c.placeName,
+        popup: (
+          <div className="flex flex-col gap-1 font-sans">
+            <strong className="text-base">{c.placeName}</strong>
+            <span className="text-muted">{formatDay(c.localDate)}</span>
+            <Link to="/journeys" className="font-semibold text-primary">
+              My journeys →
+            </Link>
+          </div>
+        ),
+      });
+    }
+  }
+  // Journey lines: each trip's check-ins in order
+  const byTrip = new Map<string, [number, number][]>();
+  if (layers && shown.has('checkins')) {
+    for (const c of layers.checkIns) {
+      if (c.tripId) byTrip.set(c.tripId, [...(byTrip.get(c.tripId) ?? []), [c.lat, c.lng]]);
+    }
+  }
+  const journeyLines = [...byTrip.entries()].map(([id, points]) => ({ id, points, tone: 'accent' as const }));
+
   for (const p of you ? (nearby.data ?? []) : []) {
     markers.push({
       id: `near-${p.id}`,
@@ -211,6 +242,7 @@ export default function MapPage() {
           <LazyWorldMap
             className="h-[65vh] min-h-[420px]"
             markers={markers}
+            lines={journeyLines}
             you={you}
             scratch={
               shown.has('countries')

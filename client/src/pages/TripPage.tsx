@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ArrowLeft, Backpack, CalendarDays, NotebookPen, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Backpack, CalendarDays, Flag, Footprints, NotebookPen, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, buttonVariants, Card, CardContent, EmptyState, Modal, Skeleton } from '@/components/ui';
+import { TripJourneyPanel } from '@/features/journeys/TripJourneyPanel';
+import { useAfterReward } from '@/features/journeys/useJourneys';
 import { BudgetPanel } from '@/features/trips/BudgetPanel';
 import { ItineraryBoard } from '@/features/trips/ItineraryBoard';
 import { PackingPanel } from '@/features/trips/PackingPanel';
@@ -11,13 +13,14 @@ import { TripHeader } from '@/features/trips/TripHeader';
 import { useDeleteTrip, useTrip } from '@/features/trips/useTrips';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { XP_REWARDS } from '@tt/shared';
+import { JOURNEY_XP, todayIso, tripPhase, XP_REWARDS } from '@tt/shared';
 
-const TABS = ['plan', 'budget', 'packing'] as const;
+const TABS = ['plan', 'journey', 'budget', 'packing'] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_META: Record<Tab, { label: string; icon: LucideIcon }> = {
   plan: { label: 'Plan', icon: CalendarDays },
+  journey: { label: 'Journey', icon: Footprints },
   budget: { label: 'Budget', icon: Wallet },
   packing: { label: 'Packing', icon: Backpack },
 };
@@ -29,6 +32,8 @@ export default function TripPage() {
   const [params, setParams] = useSearchParams();
   const { data: trip, isPending, error } = useTrip(tripId);
   const deleteTrip = useDeleteTrip();
+  const after = useAfterReward();
+  const [finishing, setFinishing] = useState(false);
 
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -101,6 +106,19 @@ export default function TripPage() {
     }
   };
 
+  const finish = async () => {
+    setFinishing(true);
+    try {
+      const result = await api.trips.finish(trip.id, todayIso());
+      after(result);
+      navigate(`/trips/${trip.id}/recap`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not finish the trip');
+    } finally {
+      setFinishing(false);
+    }
+  };
+
   const onDelete = () =>
     deleteTrip.mutate(trip.id, {
       onSuccess: () => {
@@ -114,6 +132,7 @@ export default function TripPage() {
   const packed = trip.packing.filter((p) => p.packed).length;
   const counts: Record<Tab, string> = {
     plan: String(trip.items.length),
+    journey: '',
     budget: trip.budget > 0 ? `${Math.round((spent / trip.budget) * 100)}%` : '',
     packing: trip.packing.length ? `${packed}/${trip.packing.length}` : '',
   };
@@ -131,6 +150,33 @@ export default function TripPage() {
         onDelete={() => setConfirmDelete(true)}
         exporting={exporting}
       />
+
+      {trip.finishedAt ? (
+        <Card className="border-accent/40 bg-accent-soft/40">
+          <CardContent className="flex flex-wrap items-center gap-4 py-4">
+            <Sparkles className="size-6 text-accent" />
+            <p className="flex-1 font-semibold">This trip is finished. Its recap is ready to look back on and share.</p>
+            <Link to={`/trips/${trip.id}/recap`} className={buttonVariants({ variant: 'accent' })}>
+              See the recap
+            </Link>
+          </CardContent>
+        </Card>
+      ) : (
+        tripPhase(trip.startDate, trip.endDate) !== 'upcoming' && (
+          <Card className="border-primary/30 bg-primary-soft/40">
+            <CardContent className="flex flex-wrap items-center gap-4 py-4">
+              <Flag className="size-6 text-primary" />
+              <p className="flex-1 font-semibold">
+                {tripPhase(trip.startDate, trip.endDate) === 'past' ? 'Back home?' : 'Heading home soon?'} Finish the
+                trip to get its recap, stamp its countries and earn {JOURNEY_XP.finishTrip} XP.
+              </p>
+              <Button loading={finishing} onClick={() => void finish()}>
+                <Flag /> Finish trip
+              </Button>
+            </CardContent>
+          </Card>
+        )
+      )}
 
       {trip.notes && (
         <Card>
@@ -176,6 +222,7 @@ export default function TripPage() {
         {tab === 'plan' && <ItineraryBoard trip={trip} />}
         {tab === 'budget' && <BudgetPanel trip={trip} autoAdd={autoAddExpense} />}
         {tab === 'packing' && <PackingPanel trip={trip} />}
+        {tab === 'journey' && <TripJourneyPanel trip={trip} />}
       </div>
 
       <TripFormModal open={editing} onOpenChange={setEditing} trip={trip} />

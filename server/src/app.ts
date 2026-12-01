@@ -12,11 +12,13 @@ import { errorHandler, notFound } from './middleware/errors';
 import { apiLimiter, requireClientHeader } from './middleware/security';
 import { adminRouter } from './routes/admin';
 import { authRouter } from './routes/auth';
+import { checkinsRouter } from './routes/checkins';
 import { currencyRouter } from './routes/currency';
 import { directionsRouter } from './routes/directions';
 import { healthRouter } from './routes/health';
 import { mapRouter } from './routes/map';
 import { placesRouter } from './routes/places';
+import { journalRouter, progressRouter } from './routes/progress';
 import { savedRouter } from './routes/saved';
 import { tripsRouter } from './routes/trips';
 import { usersRouter } from './routes/users';
@@ -80,6 +82,9 @@ export function createApp() {
   api.use('/directions', directionsRouter);
   api.use('/saved', savedRouter);
   api.use('/map', mapRouter);
+  api.use('/checkins', checkinsRouter);
+  api.use('/progress', progressRouter);
+  api.use('/journal', journalRouter);
   api.use(notFound);
   app.use(API_PREFIX, api);
 

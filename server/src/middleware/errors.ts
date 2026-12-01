@@ -42,7 +42,7 @@ function describe(err: unknown): { status: number; message: string; code: string
   }
   if (e?.name === 'MulterError') {
     if (e.code === 'LIMIT_FILE_SIZE') {
-      return { status: 413, message: 'The photo must be 2 MB or smaller', code: 'FILE_TOO_LARGE' };
+      return { status: 413, message: 'That photo is too large. Try a smaller one.', code: 'FILE_TOO_LARGE' };
     }
     return { status: 400, message: 'The upload could not be read', code: 'BAD_UPLOAD' };
   }
