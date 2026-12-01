@@ -83,7 +83,22 @@ Without it, everything works except uploading a profile photo (the app shows ini
    CLOUDINARY_API_SECRET=...
    ```
 
-## Step 5 — Run it
+## Step 5 — OpenRouteService (routes on the map) — optional
+
+Without it, day routes are drawn as straight lines with estimated walking, cycling and driving
+times, plus a button that opens the route in Google Maps. With it, routes follow real streets.
+
+1. Sign up at <https://openrouteservice.org/dev/#/signup> (free: 2,000 routes a day).
+2. In the dashboard, under **Tokens**, create a token (any name, "Standard" type) and copy it.
+3. In `server/.env`:
+
+   ```
+   ORS_API_KEY=your-token
+   ```
+
+Everything else on the map (guides, weather, local places, nearby essentials) needs no account.
+
+## Step 6 — Run it
 
 ```bash
 npm install
@@ -93,7 +108,7 @@ npm run dev
 You should see `MongoDB connected` and `API running on http://localhost:4000`.
 Open <http://localhost:5173>, sign up, and finish the welcome quiz.
 
-## Step 6 — Make yourself an admin
+## Step 7 — Make yourself an admin
 
 After signing up on the website:
 
@@ -113,4 +128,6 @@ This uses the database in `server/.env`, so it also works for the live site's da
 | `querySrv ENOTFOUND` | Your network blocks DNS lookups for `mongodb+srv`. Try another network, or in Atlas choose **Connect → Drivers** with an older driver version to get a `mongodb://` address. |
 | Tests are slow the first time | They download a small MongoDB for testing (~100 MB) once. |
 | Sign-up works but no email arrives | Without Brevo, look in the terminal for the link. With Brevo, check spam and that the sender is confirmed. |
+| "… is not answering right now" on a guide, the weather or the map | One of the free data services (Wikipedia, Open-Meteo, OpenStreetMap's Overpass) is busy or blocked by your network. Wait a minute and try again. |
+| The map is grey | Map pictures come from CARTO. Check your internet connection or ad blocker. |
 | "Exchange rates are unavailable" | The server could not reach open.er-api.com or api.frankfurter.dev (a firewall or no internet). Expenses in the trip's own currency still work. |

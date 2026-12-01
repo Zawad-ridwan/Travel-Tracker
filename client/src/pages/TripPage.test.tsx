@@ -15,12 +15,15 @@ const TRIP: Trip = {
   budget: 10000,
   travelers: 1,
   cover: 'sunset',
+  lat: null,
+  lng: null,
+  timezone: null,
   notes: 'JR pass booked',
   createdAt: '2026-10-01T00:00:00.000Z',
   updatedAt: '2026-10-01T00:00:00.000Z',
   items: [
-    { id: 'i1', date: '2030-11-01', order: 0, kind: 'place', title: 'Fushimi Inari', time: '08:00', endTime: null, location: 'Kyoto', notes: '', cost: 500 },
-    { id: 'i2', date: null, order: 0, kind: 'food', title: 'Try matcha', time: null, endTime: null, location: '', notes: '', cost: null },
+    { id: 'i1', date: '2030-11-01', order: 0, kind: 'place', title: 'Fushimi Inari', time: '08:00', endTime: null, location: 'Kyoto', notes: '', cost: 500, lat: 34.9671, lng: 135.7727 },
+    { id: 'i2', date: null, order: 0, kind: 'food', title: 'Try matcha', time: null, endTime: null, location: '', notes: '', cost: null, lat: null, lng: null },
   ],
   expenses: [
     { id: 'e1', title: 'Ramen', category: 'food', amount: 1500, currency: 'JPY', convertedAmount: 1200, rate: 0.8, date: '2030-11-01', createdAt: '2026-10-01T00:00:00.000Z' },

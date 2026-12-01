@@ -40,3 +40,9 @@ export const emailLimiter = limiter(60, 5, 'Too many emails requested. Try again
 
 /** A general ceiling for the whole API: 300 requests per 5 minutes per IP. */
 export const apiLimiter = limiter(5, 300, 'Too many requests. Slow down a little.');
+
+/** Calls that reach outside services (guides, weather, map data): 100 per minute per IP. */
+export const externalLimiter = limiter(1, 100, 'Too many map and guide requests. Wait a minute.');
+
+/** Routes use a shared daily quota: 30 per 10 minutes per IP. */
+export const routesLimiter = limiter(10, 30, 'Too many route requests. Try again in a few minutes.');

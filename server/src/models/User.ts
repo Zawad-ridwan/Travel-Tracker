@@ -16,6 +16,9 @@ export interface IUser {
   dreamDestination: string;
   profileVisibility: 'public' | 'private';
   onboardingCompleted: boolean;
+  /** Countries marked on the scratch map (ISO codes). */
+  visitedCountries: string[];
+  wishlistCountries: string[];
   xp: number;
   lastLoginAt: Date | null;
   createdAt: Date;
@@ -39,6 +42,8 @@ const userSchema = new Schema<IUser>(
     dreamDestination: { type: String, default: '', maxlength: 80 },
     profileVisibility: { type: String, enum: ['public', 'private'], default: 'private' },
     onboardingCompleted: { type: Boolean, default: false },
+    visitedCountries: { type: [String], default: [] },
+    wishlistCountries: { type: [String], default: [] },
     xp: { type: Number, default: 0, min: 0 },
     lastLoginAt: { type: Date, default: null },
   },

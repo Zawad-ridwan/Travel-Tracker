@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router';
@@ -8,7 +8,6 @@ import { z } from 'zod';
 import {
   BUDGET_STYLES,
   COUNTRIES,
-  countryName,
   currencyForCountry,
   isValidIsoDate,
   PACKING_TEMPLATES,
@@ -24,6 +23,7 @@ import { CurrencySelect } from '@/components/forms/CurrencySelect';
 import { Select, Textarea } from '@/components/forms/Field';
 import { Button, Input, Modal } from '@/components/ui';
 import { useRates } from '@/features/currency/useRates';
+import { PlaceSearch } from '@/features/places/PlaceSearch';
 import { useAuth } from '@/features/auth/useAuth';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -69,11 +69,23 @@ const TEMPLATE_OPTIONS = [
   ...Object.entries(PACKING_TEMPLATES).map(([id, t]) => ({ id, label: t.label })),
 ];
 
-function toForm(trip: Trip | undefined, defaultCurrency: string): TripForm {
+/** A destination chosen elsewhere (e.g. "Plan a trip here" on a destination page). */
+export interface TripPrefill {
+  destination: string;
+  countryCode: string | null;
+  lat: number;
+  lng: number;
+  timezone: string | null;
+}
+
+/** Where the destination is on the map, when it was picked from the suggestions. */
+type Spot = { lat: number; lng: number; timezone: string | null } | null;
+
+function toForm(trip: Trip | undefined, defaultCurrency: string, prefill?: TripPrefill): TripForm {
   return {
-    title: trip?.title ?? '',
-    destination: trip?.destination ?? '',
-    countryCode: trip?.countryCode ?? '',
+    title: trip?.title ?? (prefill ? `Trip to ${prefill.destination}` : ''),
+    destination: trip?.destination ?? prefill?.destination ?? '',
+    countryCode: trip?.countryCode ?? prefill?.countryCode ?? '',
     startDate: trip?.startDate ?? '',
     endDate: trip?.endDate ?? '',
     currency: trip?.currency ?? defaultCurrency,
@@ -86,8 +98,11 @@ function toForm(trip: Trip | undefined, defaultCurrency: string): TripForm {
   };
 }
 
-function toInput(v: TripForm) {
+function toInput(v: TripForm, spot: Spot) {
   return {
+    lat: spot?.lat ?? null,
+    lng: spot?.lng ?? null,
+    timezone: spot?.timezone ?? null,
     title: v.title,
     destination: v.destination,
     countryCode: v.countryCode || null,
@@ -106,10 +121,11 @@ interface TripFormModalProps {
   onOpenChange: (open: boolean) => void;
   /** Edit this trip; leave out to plan a new one. */
   trip?: Trip;
+  prefill?: TripPrefill;
 }
 
 /** Plan a new trip, or edit an existing one. */
-export function TripFormModal({ open, onOpenChange, trip }: TripFormModalProps) {
+export function TripFormModal({ open, onOpenChange, trip, prefill }: TripFormModalProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { data: rates } = useRates();
@@ -121,19 +137,31 @@ export function TripFormModal({ open, onOpenChange, trip }: TripFormModalProps) 
     handleSubmit,
     setError,
     setValue,
-    getValues,
     reset,
     watch,
     formState: { errors },
   } = useForm<TripForm>({
     resolver: zodResolver(tripFormSchema),
-    defaultValues: toForm(trip, defaultCurrency),
+    defaultValues: toForm(trip, defaultCurrency, prefill),
   });
+
+  const initialSpot = (): Spot =>
+    trip?.lat != null && trip.lng != null
+      ? { lat: trip.lat, lng: trip.lng, timezone: trip.timezone }
+      : prefill
+        ? { lat: prefill.lat, lng: prefill.lng, timezone: prefill.timezone }
+        : null;
+  const [spot, setSpot] = useState<Spot>(initialSpot);
 
   // Fresh values every time the dialog opens
   useEffect(() => {
-    if (open) reset(toForm(trip, defaultCurrency));
-  }, [open, trip, defaultCurrency, reset]);
+    if (open) {
+      reset(toForm(trip, defaultCurrency, prefill));
+      setSpot(initialSpot());
+    }
+    // initialSpot only reads trip and prefill, which are listed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, trip, prefill, defaultCurrency, reset]);
 
   const create = useCreateTrip();
   const update = useTripAction(trip?.id ?? '', (data: ReturnType<typeof toInput> & { convertBudget?: boolean }) =>
@@ -142,7 +170,7 @@ export function TripFormModal({ open, onOpenChange, trip }: TripFormModalProps) 
   const saving = create.isPending || update.isPending;
 
   const onSubmit = handleSubmit((values) => {
-    const input = toInput(values);
+    const input = toInput(values, spot);
     if (trip) {
       const currencyChanged = values.currency !== trip.currency;
       update.mutate(
@@ -185,12 +213,6 @@ export function TripFormModal({ open, onOpenChange, trip }: TripFormModalProps) 
     return { ...style, amount: amount === null ? null : tidyAmount(amount) };
   });
 
-  const onCountryChange = (code: string) => {
-    // Fill in the destination if it is still empty
-    if (code && !getValues('destination').trim()) {
-      setValue('destination', countryName(code) ?? '', { shouldDirty: true });
-    }
-  };
 
   return (
     <Modal
@@ -210,12 +232,25 @@ export function TripFormModal({ open, onOpenChange, trip }: TripFormModalProps) 
           {...register('title')}
         />
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Select
-            label="Country"
-            error={errors.countryCode?.message}
-            {...register('countryCode', { onChange: (e) => onCountryChange(e.target.value as string) })}
-          >
+        <div className="grid gap-4 sm:grid-cols-[3fr_2fr]">
+          <PlaceSearch
+            label="Destination"
+            placeholder="City or region"
+            keepValue
+            defaultValue={toForm(trip, defaultCurrency, prefill).destination}
+            error={errors.destination?.message}
+            hint={spot ? '📍 On the map, with local time' : 'Pick a suggestion to put it on the map'}
+            onTextChange={(text) => {
+              setValue('destination', text.slice(0, 80), { shouldDirty: true });
+              setSpot(null);
+            }}
+            onSelect={(place) => {
+              setValue('destination', place.name.slice(0, 80), { shouldDirty: true });
+              if (place.countryCode) setValue('countryCode', place.countryCode, { shouldDirty: true });
+              setSpot({ lat: place.lat, lng: place.lng, timezone: place.timezone });
+            }}
+          />
+          <Select label="Country" error={errors.countryCode?.message} {...register('countryCode')}>
             <option value="">Several / not set</option>
             {COUNTRIES.map((c) => (
               <option key={c.code} value={c.code}>
@@ -223,13 +258,6 @@ export function TripFormModal({ open, onOpenChange, trip }: TripFormModalProps) 
               </option>
             ))}
           </Select>
-          <Input
-            label="Destination"
-            placeholder="City or region"
-            maxLength={80}
-            error={errors.destination?.message}
-            {...register('destination')}
-          />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">

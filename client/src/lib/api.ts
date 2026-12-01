@@ -9,6 +9,20 @@ import {
   type CreateItemInput,
   type CreatePackingInput,
   type CreateTripInput,
+  type CountryStatus,
+  type DestinationResponse,
+  type DirectionsInput,
+  type ExperiencesResponse,
+  type FeedResponse,
+  type MapLayersResponse,
+  type NearbyCategory,
+  type NearbyResponse,
+  type PlaceSearchResponse,
+  type RouteResponse,
+  type SavedListResponse,
+  type SavedPlaceResponse,
+  type SavePlaceInput,
+  type WeatherResponse,
   type DeleteAccountInput,
   type ExchangeRates,
   type ForgotPasswordInput,
@@ -183,6 +197,8 @@ export const api = {
       apiFetch<MessageResponse>('/users/me/password', { method: 'POST', body: data }),
     deleteAccount: (data: DeleteAccountInput) =>
       apiFetch<MessageResponse>('/users/me', { method: 'DELETE', body: data }),
+    setCountry: (code: string, status: CountryStatus) =>
+      apiFetch<UserResponse>(`/users/me/countries/${code}`, { method: 'PUT', body: { status } }),
   },
 
   trips: {
@@ -224,6 +240,31 @@ export const api = {
 
   currency: {
     rates: () => apiFetch<ExchangeRates>('/currency/rates'),
+  },
+
+  places: {
+    search: (q: string) => apiFetch<PlaceSearchResponse>(`/places/search?q=${encodeURIComponent(q)}`),
+    get: (id: string) => apiFetch<DestinationResponse>(`/places/${encodeURIComponent(id)}`),
+    experiences: (id: string) =>
+      apiFetch<ExperiencesResponse>(`/places/${encodeURIComponent(id)}/experiences`),
+    weather: (lat: number, lng: number) =>
+      apiFetch<WeatherResponse>(`/places/weather?lat=${lat}&lng=${lng}`),
+    nearby: (lat: number, lng: number, category: NearbyCategory) =>
+      apiFetch<NearbyResponse>(`/places/nearby?lat=${lat}&lng=${lng}&category=${category}`),
+    feed: () => apiFetch<FeedResponse>('/places/feed'),
+  },
+
+  directions: (data: DirectionsInput) =>
+    apiFetch<RouteResponse>('/directions', { method: 'POST', body: data }),
+
+  saved: {
+    list: () => apiFetch<SavedListResponse>('/saved'),
+    add: (data: SavePlaceInput) => apiFetch<SavedPlaceResponse>('/saved', { method: 'POST', body: data }),
+    remove: (id: string) => apiFetch<MessageResponse>(`/saved/${id}`, { method: 'DELETE' }),
+  },
+
+  map: {
+    layers: () => apiFetch<MapLayersResponse>('/map'),
   },
 
   admin: {
