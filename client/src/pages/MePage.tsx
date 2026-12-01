@@ -188,9 +188,16 @@ function Profile({ user }: { user: PublicUser }) {
               <p className="text-xs font-bold uppercase tracking-[0.25em] opacity-80">Passport</p>
               <h2 className="mt-2 text-3xl font-semibold text-primary-fg">{user.name}</h2>
             </div>
-            <p className="text-sm opacity-90">
-              Stamps arrive with check-ins in Phase 4. Your home country is the first.
-            </p>
+            <div className="flex flex-col gap-3">
+              <p className="text-sm opacity-90">
+                {user.visitedCountries.length > 0
+                  ? `${user.visitedCountries.length} ${user.visitedCountries.length === 1 ? 'country' : 'countries'} stamped. Check-ins add more in Phase 4.`
+                  : 'Mark the countries you have been to on the Map to collect stamps.'}
+              </p>
+              <Link to="/map" className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'self-start text-ink')}>
+                <MapPin /> Open the scratch map
+              </Link>
+            </div>
           </div>
           <div className="paper-dots grid grid-cols-3 place-items-center gap-4 p-6 sm:p-8">
             {user.homeCountry && (
@@ -204,8 +211,27 @@ function Profile({ user }: { user: PublicUser }) {
                 animate
               />
             )}
-            {PREVIEW_STAMPS.slice(0, user.homeCountry ? 5 : 6).map((s) => (
-              <Stamp key={s.title} title="?" label="Next" tone={s.tone} rotate={s.rotate} size="sm" locked />
+            {user.visitedCountries
+              .filter((code) => code !== user.homeCountry)
+              .slice(0, user.homeCountry ? 5 : 6)
+              .map((code, i) => {
+                const look = PREVIEW_STAMPS[i % PREVIEW_STAMPS.length]!;
+                return (
+                  <Stamp
+                    key={code}
+                    title={countryName(code) ?? code}
+                    label="Visited"
+                    tone={look.tone}
+                    rotate={look.rotate}
+                    size="sm"
+                  />
+                );
+              })}
+            {PREVIEW_STAMPS.slice(
+              0,
+              Math.max(0, 6 - (user.homeCountry ? 1 : 0) - user.visitedCountries.filter((c) => c !== user.homeCountry).length),
+            ).map((s, i) => (
+              <Stamp key={`locked-${i}`} title="?" label="Next" tone={s.tone} rotate={s.rotate} size="sm" locked />
             ))}
           </div>
         </div>

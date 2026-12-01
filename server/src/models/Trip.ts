@@ -26,6 +26,8 @@ export interface ITripItem {
   location: string;
   notes: string;
   cost: number | null;
+  lat: number | null;
+  lng: number | null;
 }
 
 export interface IExpense {
@@ -59,6 +61,9 @@ export interface ITrip {
   travelers: number;
   notes: string;
   cover: TripCover;
+  lat: number | null;
+  lng: number | null;
+  timezone: string | null;
   items: ITripItem[];
   expenses: IExpense[];
   packing: IPackingItem[];
@@ -87,6 +92,8 @@ const itemSchema = new Schema<ITripItem>({
   location: { type: String, default: '', maxlength: 160 },
   notes: { type: String, default: '', maxlength: 1000 },
   cost: { type: Number, default: null, min: 0 },
+  lat: { type: Number, default: null },
+  lng: { type: Number, default: null },
 });
 
 const expenseSchema = new Schema<IExpense>(
@@ -121,6 +128,9 @@ const tripSchema = new Schema<ITrip, TripModel>(
     travelers: { type: Number, default: 1, min: 1 },
     notes: { type: String, default: '', maxlength: 2000 },
     cover: { type: String, enum: TRIP_COVERS, default: 'sunset' },
+    lat: { type: Number, default: null },
+    lng: { type: Number, default: null },
+    timezone: { type: String, default: null },
     items: { type: [itemSchema], default: [] },
     expenses: { type: [expenseSchema], default: [] },
     packing: { type: [packingSchema], default: [] },

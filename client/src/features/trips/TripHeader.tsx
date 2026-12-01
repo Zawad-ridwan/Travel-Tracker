@@ -1,8 +1,11 @@
-import { CalendarPlus, Pencil, Trash2, Users } from 'lucide-react';
+import { CalendarPlus, Clock, Pencil, Trash2, Users } from 'lucide-react';
 import { tripLength, tripPhase, type Trip } from '@tt/shared';
 import { Stamp } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { countryFlag, formatDateRange, plural, tripCountdown } from '@/lib/format';
+import { useNow } from '@/features/places/useNow';
+import { useWeather } from '@/features/places/usePlaces';
+import { describeWeather } from '@/features/places/weatherCodes';
+import { countryFlag, formatDateRange, plural, timeIn, tripCountdown } from '@/lib/format';
 import { COVER_STYLES } from './covers';
 import { PHASE_LABEL, stampName } from './display';
 
@@ -56,9 +59,12 @@ export function TripHeader({ trip, onEdit, onExport, onDelete, exporting }: Trip
               </>
             )}
           </p>
-          <p className="mt-4 inline-flex rounded-full bg-white px-4 py-1.5 text-sm font-bold text-ink">
-            {tripCountdown(trip.startDate, trip.endDate)}
-          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <p className="inline-flex rounded-full bg-white px-4 py-1.5 text-sm font-bold text-ink">
+              {tripCountdown(trip.startDate, trip.endDate)}
+            </p>
+            <LocalConditions trip={trip} showWeather={phase !== 'past'} />
+          </div>
         </div>
 
         <Stamp
@@ -85,5 +91,30 @@ export function TripHeader({ trip, onEdit, onExport, onDelete, exporting }: Trip
         ))}
       </div>
     </header>
+  );
+}
+
+/** Local time and today's weather at the destination (when it was picked from search). */
+function LocalConditions({ trip, showWeather }: { trip: Trip; showWeather: boolean }) {
+  const now = useNow();
+  const spot = trip.lat !== null && trip.lng !== null && showWeather ? { lat: trip.lat, lng: trip.lng } : null;
+  const { data: weather } = useWeather(spot);
+  const local = trip.timezone ? timeIn(trip.timezone, now) : '';
+  if (!local && !weather) return null;
+
+  const sky = weather ? describeWeather(weather.current.code, weather.current.isDay) : null;
+  return (
+    <p className="inline-flex items-center gap-3 rounded-full bg-white/15 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm">
+      {local && (
+        <span className="inline-flex items-center gap-1.5">
+          <Clock className="size-4" /> {local} local
+        </span>
+      )}
+      {weather && sky && (
+        <span className="inline-flex items-center gap-1.5" title={sky.label}>
+          <sky.icon className="size-4" /> {Math.round(weather.current.temperature)}°C
+        </span>
+      )}
+    </p>
   );
 }

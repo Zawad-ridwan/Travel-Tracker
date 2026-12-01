@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { vi } from 'vitest';
 import { CLIENT_HEADER } from '@tt/shared';
 import { createApp } from '../app';
 import { testOutbox } from '../lib/email';
@@ -42,3 +43,22 @@ export function lastEmailToken() {
 }
 
 export { CLIENT_HEADER, testOutbox };
+
+type FakeAnswer = unknown | Response;
+
+/**
+ * Fakes outside services: each rule is [part of the URL, answer]. The answer can be JSON,
+ * a Response (for errors), or a function of the URL and request. Unmatched URLs answer 404.
+ */
+export function stubFetch(rules: [string | RegExp, FakeAnswer | ((url: string, init?: RequestInit) => FakeAnswer)][]) {
+  const mock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const rule = rules.find(([match]) => (typeof match === 'string' ? url.includes(match) : match.test(url)));
+    if (!rule) return new Response('not found', { status: 404 });
+    const answer = typeof rule[1] === 'function' ? (rule[1] as (u: string, i?: RequestInit) => FakeAnswer)(url, init) : rule[1];
+    if (answer instanceof Response) return answer.clone();
+    return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } });
+  });
+  vi.stubGlobal('fetch', mock);
+  return mock;
+}

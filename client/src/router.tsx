@@ -11,6 +11,7 @@ import MapPage from '@/pages/MapPage';
 import MePage from '@/pages/MePage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import OnboardingPage from '@/pages/OnboardingPage';
+import PlacePage from '@/pages/PlacePage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import SettingsPage from '@/pages/SettingsPage';
 import SignupPage from '@/pages/SignupPage';
@@ -27,6 +28,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <ExplorePage /> },
       { path: 'trips', element: <TripsPage /> },
       { path: 'map', element: <MapPage /> },
+      { path: 'places/:placeId', element: <PlacePage /> },
       { path: 'community', element: <CommunityPage /> },
       { path: 'me', element: <MePage /> },
       { path: 'styleguide', element: <StyleguidePage /> },

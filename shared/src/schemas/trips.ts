@@ -11,7 +11,19 @@ import {
   TRIP_LIMITS,
   tripLength,
 } from '../trips';
+import { latSchema, lngSchema } from './places';
 import { countryCodeSchema } from './profile';
+
+/** A place's coordinates must come as a pair. */
+type Coords = { lat?: number | null; lng?: number | null };
+function checkCoords(value: Coords, ctx: z.RefinementCtx) {
+  if (value.lat === undefined && value.lng === undefined) return;
+  const hasLat = value.lat !== undefined && value.lat !== null;
+  const hasLng = value.lng !== undefined && value.lng !== null;
+  if (hasLat !== hasLng) {
+    ctx.addIssue({ code: 'custom', path: ['lat'], message: 'Send both latitude and longitude' });
+  }
+}
 
 /** Rules for the trip API. The React forms use the same messages. */
 
@@ -55,6 +67,10 @@ const tripFields = {
     .max(TRIP_LIMITS.maxTravelers, `Up to ${TRIP_LIMITS.maxTravelers} travellers`),
   notes: z.string().trim().max(2000, 'Use 2000 characters or fewer'),
   cover: z.enum(TRIP_COVERS),
+  /** Where the destination is (set when it is picked from search). */
+  lat: latSchema.nullable(),
+  lng: lngSchema.nullable(),
+  timezone: z.string().max(64).nullable(),
 };
 
 type DateRange = { startDate?: string; endDate?: string };
@@ -84,11 +100,15 @@ export const createTripSchema = z
     travelers: tripFields.travelers.default(1),
     notes: tripFields.notes.default(''),
     cover: tripFields.cover.default('sunset'),
+    lat: tripFields.lat.default(null),
+    lng: tripFields.lng.default(null),
+    timezone: tripFields.timezone.default(null),
     /** Optional packing list to start with. */
     packingTemplate: z.enum(PACKING_TEMPLATE_IDS).optional(),
   })
   .strict()
-  .superRefine(checkDates);
+  .superRefine(checkDates)
+  .superRefine(checkCoords);
 export type CreateTripInput = z.input<typeof createTripSchema>;
 
 /**
@@ -100,7 +120,8 @@ export const updateTripSchema = z
   .object({ ...tripFields, convertBudget: z.boolean() })
   .partial()
   .strict()
-  .superRefine(checkDates);
+  .superRefine(checkDates)
+  .superRefine(checkCoords);
 export type UpdateTripInput = z.input<typeof updateTripSchema>;
 
 /* ---------------- Itinerary ---------------- */
@@ -116,6 +137,9 @@ const itemFields = {
   notes: z.string().trim().max(1000, 'Use 1000 characters or fewer'),
   /** Planned cost in the trip's currency. */
   cost: amountSchema.nullable(),
+  /** Where it is, if known (plans added from the map or a guide have it). */
+  lat: latSchema.nullable(),
+  lng: lngSchema.nullable(),
 };
 
 type TimeRange = { time?: string | null; endTime?: string | null };
@@ -139,9 +163,12 @@ export const createItemSchema = z
     location: itemFields.location.default(''),
     notes: itemFields.notes.default(''),
     cost: itemFields.cost.default(null),
+    lat: itemFields.lat.default(null),
+    lng: itemFields.lng.default(null),
   })
   .strict()
-  .superRefine(checkTimes);
+  .superRefine(checkTimes)
+  .superRefine(checkCoords);
 export type CreateItemInput = z.input<typeof createItemSchema>;
 
 /**
@@ -156,7 +183,8 @@ export const updateItemSchema = z
     if (item.time && item.endTime && item.endTime <= item.time) {
       ctx.addIssue({ code: 'custom', path: ['endTime'], message: 'End after it starts' });
     }
-  });
+  })
+  .superRefine(checkCoords);
 export type UpdateItemInput = z.input<typeof updateItemSchema>;
 
 const objectIdSchema = z.string().regex(/^[a-f0-9]{24}$/, 'Unknown item');

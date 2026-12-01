@@ -1,0 +1,206 @@
+import { describe, expect, it } from 'vitest';
+import { CLIENT_HEADER, newAgent, signUp, stubFetch } from '../test/helpers';
+
+const KYOTO_GEO = {
+  id: 1857910,
+  name: 'Kyoto',
+  latitude: 35.02107,
+  longitude: 135.75385,
+  country_code: 'JP',
+  country: 'Japan',
+  admin1: 'Kyoto',
+  timezone: 'Asia/Tokyo',
+  population: 1459640,
+};
+
+const SUMMARY = (title: string, extract: string, lat = 35.01, lon = 135.76) => ({
+  type: 'standard',
+  title,
+  extract,
+  coordinates: { lat, lon },
+  thumbnail: { source: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${title}.jpg/320px-${title}.jpg` },
+  content_urls: { desktop: { page: `https://en.wikipedia.org/wiki/${title}` } },
+});
+
+const GEOSEARCH = {
+  query: {
+    pages: [
+      { pageid: 1, title: 'Kinkaku-ji', description: 'Zen temple in Kyoto, Japan', extract: 'The Golden Pavilion.', fullurl: 'https://en.wikipedia.org/wiki/Kinkaku-ji', coordinates: [{ lat: 35.0394, lon: 135.7292 }], thumbnail: { source: 'https://upload.wikimedia.org/k.jpg' } },
+      { pageid: 2, title: 'Kyoto Station', description: 'Railway station in Kyoto, Japan', coordinates: [{ lat: 34.985, lon: 135.758 }] },
+      { pageid: 3, title: 'Nishiki Market', description: 'Covered food market', coordinates: [{ lat: 35.005, lon: 135.765 }] },
+      { pageid: 4, title: 'No coordinates', description: 'Something' },
+    ],
+  },
+};
+
+describe('place search', () => {
+  it('finds places and puts our curated page in place of the same city', async () => {
+    stubFetch([['geocoding-api.open-meteo.com/v1/search', { results: [KYOTO_GEO, { ...KYOTO_GEO, id: 99, name: 'Kyōtanabe', latitude: 34.8, longitude: 135.77 }] }]]);
+    const res = await newAgent().get('/api/places/search?q=kyo');
+
+    expect(res.status).toBe(200);
+    expect(res.body.results[0]).toMatchObject({ id: 'kyoto', name: 'Kyoto', countryCode: 'JP', timezone: 'Asia/Tokyo' });
+    expect(res.body.results[1]).toMatchObject({ id: 'g99', country: 'Japan' });
+  });
+
+  it('needs at least 2 letters', async () => {
+    const res = await newAgent().get('/api/places/search?q=k');
+    expect(res.status).toBe(400);
+  });
+
+  it('answers 502 when the search service fails', async () => {
+    stubFetch([['open-meteo', new Response('boom', { status: 500 })]]);
+    const res = await newAgent().get('/api/places/search?q=dhaka');
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe('UPSTREAM_ERROR');
+  });
+});
+
+describe('destination guide', () => {
+  it('combines the place, a summary and sights', async () => {
+    stubFetch([
+      ['wikivoyage.org/api/rest_v1/page/summary/Kyoto', SUMMARY('Kyoto', 'Kyoto is short.')],
+      ['wikipedia.org/api/rest_v1/page/summary/Kyoto', SUMMARY('Kyoto', 'Kyoto is the old capital of Japan, with over a thousand temples and a famous food culture to explore.')],
+      ['w/api.php', GEOSEARCH],
+    ]);
+    const res = await newAgent().get('/api/places/kyoto');
+
+    expect(res.status).toBe(200);
+    expect(res.body.place).toMatchObject({ id: 'kyoto', name: 'Kyoto', timezone: 'Asia/Tokyo' });
+    // Wikivoyage's intro was too short, so Wikipedia's is used; the photo is made larger
+    expect(res.body.summary).toMatchObject({ source: 'wikipedia', title: 'Kyoto' });
+    expect(res.body.summary.image).toContain('/800px-');
+    expect(res.body.sights.map((s: { title: string }) => s.title)).toEqual(['Kinkaku-ji', 'Nishiki Market']);
+    expect(res.body.sights[0]).toMatchObject({ id: 'wp:1', image: 'https://upload.wikimedia.org/k.jpg' });
+  });
+
+  it('looks up searched places by their id', async () => {
+    stubFetch([
+      ['geocoding-api.open-meteo.com/v1/get?id=1857910', KYOTO_GEO],
+      ['summary/', new Response('missing', { status: 404 })],
+      ['w/api.php', { query: { pages: [] } }],
+    ]);
+    const res = await newAgent().get('/api/places/g1857910');
+    expect(res.status).toBe(200);
+    expect(res.body.place).toMatchObject({ id: 'g1857910', region: 'Kyoto' });
+    expect(res.body.summary).toBeNull();
+    expect(res.body.sights).toEqual([]);
+  });
+
+  it('ignores an article about a namesake far away', async () => {
+    stubFetch([
+      ['summary/', SUMMARY('Kyoto', 'A Kyoto somewhere else entirely, with a long enough introduction to be used here.', 10, 10)],
+      ['w/api.php', { query: { pages: [] } }],
+    ]);
+    const res = await newAgent().get('/api/places/kyoto');
+    expect(res.body.summary).toBeNull();
+  });
+
+  it('answers 404 for unknown places', async () => {
+    expect((await newAgent().get('/api/places/atlantis')).status).toBe(404);
+  });
+
+  it('groups local experiences from OpenStreetMap', async () => {
+    stubFetch([
+      [
+        'overpass-api.de',
+        {
+          elements: [
+            { type: 'node', id: 1, lat: 35.011, lon: 135.768, tags: { amenity: 'cafe', name: 'Tea House', cuisine: 'coffee_shop;tea' } },
+            { type: 'way', id: 2, center: { lat: 35.02, lon: 135.77 }, tags: { tourism: 'museum', name: 'Kyoto National Museum' } },
+            { type: 'node', id: 3, lat: 35.012, lon: 135.769, tags: { amenity: 'bar', name: 'Bar K' } },
+            { type: 'node', id: 4, lat: 35.0, lon: 135.7, tags: { shop: 'bakery', name: 'Not listed' } },
+          ],
+        },
+      ],
+    ]);
+    const res = await newAgent().get('/api/places/kyoto/experiences');
+
+    expect(res.status).toBe(200);
+    const group = (id: string) => res.body.groups.find((g: { id: string }) => g.id === id);
+    expect(group('food').places[0]).toMatchObject({ id: 'n1', name: 'Tea House', type: 'Café', cuisine: 'coffee shop, tea' });
+    expect(group('culture').places[0]).toMatchObject({ id: 'w2', type: 'Museum' });
+    expect(group('nightlife').places).toHaveLength(1);
+    expect(group('shopping').places).toEqual([]);
+  });
+});
+
+describe('weather and nearby', () => {
+  it('turns the forecast into a simple shape', async () => {
+    stubFetch([
+      [
+        'api.open-meteo.com/v1/forecast',
+        {
+          timezone: 'Asia/Dhaka',
+          current: { time: '2026-10-13T12:00', temperature_2m: 31.2, apparent_temperature: 36, relative_humidity_2m: 70, wind_speed_10m: 9, weather_code: 2, is_day: 1 },
+          daily: {
+            time: ['2026-10-13'],
+            weather_code: [61],
+            temperature_2m_max: [32],
+            temperature_2m_min: [25],
+            precipitation_probability_max: [80],
+            sunrise: ['2026-10-13T05:52'],
+            sunset: ['2026-10-13T17:34'],
+          },
+        },
+      ],
+    ]);
+    const res = await newAgent().get('/api/places/weather?lat=23.81&lng=90.41');
+
+    expect(res.status).toBe(200);
+    expect(res.body.current).toMatchObject({ temperature: 31.2, feelsLike: 36, code: 2, isDay: true });
+    expect(res.body.days[0]).toMatchObject({ date: '2026-10-13', code: 61, max: 32, rainChance: 80 });
+  });
+
+  it('rejects coordinates that are off the planet', async () => {
+    expect((await newAgent().get('/api/places/weather?lat=95&lng=0')).status).toBe(400);
+  });
+
+  it('lists essentials nearest first', async () => {
+    const fetchMock = stubFetch([
+      [
+        'overpass-api.de',
+        {
+          elements: [
+            { type: 'node', id: 10, lat: 23.82, lon: 90.42, tags: { amenity: 'atm', operator: 'X' } },
+            { type: 'node', id: 11, lat: 23.8105, lon: 90.4127, tags: { amenity: 'bank', name: 'City Bank' } },
+          ],
+        },
+      ],
+    ]);
+    const res = await newAgent().get('/api/places/nearby?lat=23.8103&lng=90.4125&category=atm');
+
+    expect(res.body.places.map((p: { name: string }) => p.name)).toEqual(['City Bank', 'ATM']);
+    // The query is sent as a form to Overpass
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(String(init?.body)).toContain(encodeURIComponent('"amenity"~"^(atm|bank|bureau_de_change)$"'));
+  });
+});
+
+describe('explore feed', () => {
+  const noImages: Parameters<typeof stubFetch>[0] = [['summary/', new Response('missing', { status: 404 })]];
+
+  it('shows 12 destinations to visitors', async () => {
+    stubFetch(noImages);
+    const res = await newAgent().get('/api/places/feed');
+    expect(res.status).toBe(200);
+    expect(res.body.personalised).toBe(false);
+    expect(res.body.items).toHaveLength(12);
+    expect(res.body.items[0]).toMatchObject({ image: null });
+  });
+
+  it('puts the dream destination and favourite styles first', async () => {
+    stubFetch(noImages);
+    const { agent } = await signUp();
+    await agent
+      .post('/api/users/me/onboarding')
+      .set(CLIENT_HEADER, 't')
+      .send({ travelStyles: ['food'], homeCountry: 'BD', dreamDestination: 'Kyoto' })
+      .expect(200);
+
+    const res = await agent.get('/api/places/feed');
+    expect(res.body.personalised).toBe(true);
+    expect(res.body.items[0]).toMatchObject({ id: 'kyoto', reason: 'Your dream destination' });
+    expect(res.body.items[1].reason).toBe('Because you like food & drink');
+  });
+});

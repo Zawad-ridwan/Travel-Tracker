@@ -3,7 +3,7 @@ import type { Trip, TripItem } from '@tt/shared';
 import { applyBoard, boardToColumns, buildBoard, findColumn, IDEAS, moveItem, sameBoard } from './itinerary';
 
 function item(id: string, date: string | null, order: number): TripItem {
-  return { id, date, order, kind: 'place', title: id, time: null, endTime: null, location: '', notes: '', cost: null };
+  return { id, date, order, kind: 'place', title: id, time: null, endTime: null, location: '', notes: '', cost: null, lat: null, lng: null };
 }
 
 const TRIP = {

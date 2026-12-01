@@ -40,6 +40,7 @@ about 30–60 seconds; later visits are fast.
    | `APP_URL` | `https://YOUR-SERVICE.onrender.com` (fill in after the first deploy, then redeploy) |
    | `CLIENT_ORIGIN` | the same address as `APP_URL` |
    | `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME` | from SETUP.md step 3 |
+   | `ORS_API_KEY` | optional, from SETUP.md step 5 |
    | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | from SETUP.md step 4 |
 
    Render sets `PORT` itself; do not add it.

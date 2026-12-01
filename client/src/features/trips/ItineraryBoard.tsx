@@ -21,7 +21,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Clock, GripVertical, Lightbulb, MapPin, Plus } from 'lucide-react';
+import { Clock, GripVertical, Lightbulb, MapPin, Plus, Route } from 'lucide-react';
 import { todayIso, type Trip, type TripItem } from '@tt/shared';
 import { Badge, Button } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -40,6 +40,7 @@ import {
   type Board,
 } from './itinerary';
 import { KIND_META } from './kinds';
+import { RouteModal } from './RouteModal';
 import { useTripAction } from './useTrips';
 
 /** The day-by-day plan. Drag the handle to move plans between days, or tap a plan to edit it. */
@@ -50,6 +51,7 @@ export function ItineraryBoard({ trip }: { trip: Trip }) {
   const draftRef = useRef<Board | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [editor, setEditor] = useState<ItemEditorState | null>(null);
+  const [routeDay, setRouteDay] = useState<string | null>(null);
 
   const board = draft ?? savedBoard;
   const itemsById = useMemo(() => new Map(trip.items.map((i) => [i.id, i])), [trip.items]);
@@ -181,6 +183,7 @@ export function ItineraryBoard({ trip }: { trip: Trip }) {
             {dayKeys.map((date, index) => {
               const ids = board.columns[date] ?? [];
               const planned = ids.reduce((sum, id) => sum + (itemsById.get(id)?.cost ?? 0), 0);
+              const located = locatedStops(ids, itemsById);
               return (
                 <li key={date}>
                   <Column
@@ -202,6 +205,11 @@ export function ItineraryBoard({ trip }: { trip: Trip }) {
                             {planned > 0 && ` · ${formatMoney(planned, trip.currency)}`}
                           </p>
                         </div>
+                        {located.length >= 2 && (
+                          <Button size="sm" variant="ghost" onClick={() => setRouteDay(date)} aria-label={`Route for day ${index + 1}`}>
+                            <Route /> <span className="hidden sm:inline">Route</span>
+                          </Button>
+                        )}
                         <Button size="sm" variant="ghost" onClick={() => setEditor({ date })} aria-label={`Add a plan to day ${index + 1}`}>
                           <Plus /> <span className="hidden sm:inline">Add</span>
                         </Button>
@@ -223,8 +231,21 @@ export function ItineraryBoard({ trip }: { trip: Trip }) {
       </DndContext>
 
       <ItemFormModal trip={trip} state={editor} onClose={() => setEditor(null)} />
+      <RouteModal
+        title={routeDay ? `Day ${dayNumber.get(routeDay) ?? ''} · ${formatDay(routeDay)}` : null}
+        stops={routeDay ? locatedStops(board.columns[routeDay] ?? [], itemsById) : []}
+        onClose={() => setRouteDay(null)}
+      />
     </>
   );
+}
+
+/** A day's plans that have a location, in order (the stops of its route). */
+function locatedStops(ids: string[], itemsById: Map<string, TripItem>) {
+  return ids.flatMap((id) => {
+    const item = itemsById.get(id);
+    return item && item.lat !== null && item.lng !== null ? [{ ...item, lat: item.lat, lng: item.lng }] : [];
+  });
 }
 
 interface ColumnProps {
@@ -337,7 +358,7 @@ function ItemCard({ item, currency, onOpen, handle, lifted }: ItemCardProps) {
                 <span className="truncate">{item.location}</span>
               </span>
             )}
-            {!item.time && !item.location && meta.label}
+            {!item.time && !item.location && (item.lat !== null ? '📍 On the map' : meta.label)}
           </span>
         </span>
         {item.cost !== null && item.cost > 0 && (

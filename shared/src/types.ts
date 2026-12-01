@@ -37,6 +37,9 @@ export interface PublicUser {
   dreamDestination: string;
   profileVisibility: 'public' | 'private';
   onboardingCompleted: boolean;
+  /** Countries marked on the scratch map (ISO codes). */
+  visitedCountries: string[];
+  wishlistCountries: string[];
   xp: number;
   level: number;
   createdAt: string;
@@ -98,6 +101,9 @@ export interface TripItem {
   notes: string;
   /** Planned cost in the trip's currency. */
   cost: number | null;
+  /** Location, when the plan came from the map or a guide (or was placed by hand). */
+  lat: number | null;
+  lng: number | null;
 }
 
 export interface Expense {
@@ -135,6 +141,10 @@ interface TripBase {
   budget: number;
   travelers: number;
   cover: TripCover;
+  /** Where the destination is, when it was picked from search. */
+  lat: number | null;
+  lng: number | null;
+  timezone: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -32,6 +32,8 @@ export const TEST_USER: PublicUser = {
   dreamDestination: 'Kyoto',
   profileVisibility: 'private',
   onboardingCompleted: true,
+  visitedCountries: [],
+  wishlistCountries: [],
   xp: 150,
   level: 2,
   createdAt: '2026-10-01T00:00:00.000Z',

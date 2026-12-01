@@ -13,7 +13,11 @@ import { apiLimiter, requireClientHeader } from './middleware/security';
 import { adminRouter } from './routes/admin';
 import { authRouter } from './routes/auth';
 import { currencyRouter } from './routes/currency';
+import { directionsRouter } from './routes/directions';
 import { healthRouter } from './routes/health';
+import { mapRouter } from './routes/map';
+import { placesRouter } from './routes/places';
+import { savedRouter } from './routes/saved';
 import { tripsRouter } from './routes/trips';
 import { usersRouter } from './routes/users';
 
@@ -36,7 +40,16 @@ export function createApp() {
           scriptSrc: ["'self'"],
           // Motion and toasts set inline styles for animations
           styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", 'data:', 'blob:', 'https://images.unsplash.com', 'https://res.cloudinary.com'],
+          imgSrc: [
+            "'self'",
+            'data:',
+            'blob:',
+            'https://images.unsplash.com',
+            'https://res.cloudinary.com',
+            // Guide photos (Wikipedia / Wikivoyage) and map tiles (CARTO, from OpenStreetMap data)
+            'https://upload.wikimedia.org',
+            'https://*.basemaps.cartocdn.com',
+          ],
           fontSrc: ["'self'", 'data:'],
           connectSrc: ["'self'"],
           objectSrc: ["'none'"],
@@ -63,6 +76,10 @@ export function createApp() {
   api.use('/admin', adminRouter);
   api.use('/trips', tripsRouter);
   api.use('/currency', currencyRouter);
+  api.use('/places', placesRouter);
+  api.use('/directions', directionsRouter);
+  api.use('/saved', savedRouter);
+  api.use('/map', mapRouter);
   api.use(notFound);
   app.use(API_PREFIX, api);
 

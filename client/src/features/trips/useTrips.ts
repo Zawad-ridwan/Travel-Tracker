@@ -28,11 +28,13 @@ export function useTrip(id: string) {
 }
 
 /** Saves a trip the server sent back and refreshes the list behind the scenes. */
-function useStoreTrip() {
+export function useStoreTrip() {
   const queryClient = useQueryClient();
   return (trip: Trip) => {
     queryClient.setQueryData(tripKeys.detail(trip.id), trip);
     void queryClient.invalidateQueries({ queryKey: tripKeys.list, exact: true });
+    // Plans with a location show on the Map tab
+    void queryClient.invalidateQueries({ queryKey: ['map', 'layers'] });
   };
 }
 

@@ -92,3 +92,53 @@ export function tripCountdown(start: string, end: string, today = todayIso()) {
 export function plural(count: number, word: string, pluralWord = `${word}s`) {
   return `${count} ${count === 1 ? word : pluralWord}`;
 }
+
+/** "350 m" or "4.2 km" */
+export function formatDistance(meters: number) {
+  return meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`;
+}
+
+/** "25 min" or "2 h 10 min" */
+export function formatDuration(seconds: number) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/** The time now in another time zone, e.g. "14:05". Empty if the zone is unknown. */
+export function timeIn(timeZone: string, now = new Date()) {
+  try {
+    return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', timeZone }).format(now);
+  } catch {
+    return '';
+  }
+}
+
+/** Hours ahead of (or behind) this device: "+6 h", "−1 h 30 min", "same time". */
+export function offsetFrom(timeZone: string, now = new Date()) {
+  const zoneMinutes = (zone?: string) => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+    }).formatToParts(now);
+    const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+    return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute')) / 60_000;
+  };
+  try {
+    const diff = zoneMinutes(timeZone) - zoneMinutes(undefined);
+    if (diff === 0) return 'same time as you';
+    const sign = diff > 0 ? '+' : '−';
+    const h = Math.floor(Math.abs(diff) / 60);
+    const m = Math.abs(diff) % 60;
+    return sign + [h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ');
+  } catch {
+    return '';
+  }
+}

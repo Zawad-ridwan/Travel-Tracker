@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
+import { clearAllCaches } from '../lib/cache';
 import { setRatesForTests } from '../lib/currency';
 import { testOutbox } from '../lib/email';
 import { TEST_RATES } from './rates';
@@ -20,6 +21,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  clearAllCaches();
   const collections = await mongoose.connection.db!.collections();
   await Promise.all(collections.map((c) => c.deleteMany({})));
   testOutbox.length = 0;

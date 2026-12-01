@@ -198,3 +198,111 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ------------------------------------------------------------------
+   Maps (Leaflet). Colours come from the design tokens, so maps follow
+   the light and dark themes.
+   ------------------------------------------------------------------ */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--surface-2);
+}
+
+/* Round pins drawn in HTML (see features/map/pins.ts) */
+.tt-pin {
+  background: none;
+  border: 0;
+}
+.tt-pin > span {
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  border: 3px solid var(--surface);
+  background: var(--pin);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
+}
+
+/* "You are here" */
+.tt-you > span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 3px solid white;
+  background: #2563eb;
+  box-shadow: 0 0 0 6px rgb(37 99 235 / 0.25);
+}
+
+.tt-route {
+  stroke: var(--primary);
+}
+
+/* Scratch map */
+.tt-country {
+  stroke: var(--ink-muted);
+  stroke-opacity: 0.35;
+  fill: transparent;
+  fill-opacity: 0;
+  cursor: pointer;
+  transition: fill-opacity 200ms;
+}
+.tt-country:hover {
+  fill: var(--sun);
+  fill-opacity: 0.25;
+}
+.tt-country--visited,
+.tt-country--visited:hover {
+  fill: var(--accent);
+  fill-opacity: 0.55;
+}
+.tt-country--wishlist {
+  stroke: var(--primary);
+  stroke-opacity: 0.9;
+  stroke-dasharray: 3 3;
+  fill: var(--primary);
+  fill-opacity: 0.12;
+}
+
+/* Popups in the app's style */
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-lift);
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 1rem;
+}
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--ink-muted);
+}
+.tt-popup-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  padding: 0.4rem 0.75rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+}
+.tt-popup-btn:hover,
+.tt-popup-btn[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.dark .leaflet-control-zoom a,
+.dark .leaflet-control-attribution {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.dark .leaflet-control-attribution a {
+  color: var(--accent);
+}

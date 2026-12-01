@@ -3,6 +3,8 @@ import multer from 'multer';
 import { Types } from 'mongoose';
 import {
   changePasswordSchema,
+  COUNTRY_CODES,
+  countryStatusSchema,
   deleteAccountSchema,
   onboardingSchema,
   updateProfileSchema,
@@ -18,6 +20,7 @@ import { requireAuth } from '../middleware/auth';
 import { HttpError } from '../middleware/errors';
 import { Session } from '../models/Session';
 import { Token } from '../models/Token';
+import { SavedPlace } from '../models/SavedPlace';
 import { Trip } from '../models/Trip';
 import { User } from '../models/User';
 import { checkPassword, hashPassword } from '../services/auth';
@@ -55,6 +58,28 @@ usersRouter.post('/me/onboarding', async (req, res) => {
     user.onboardingCompleted = true;
     user.xp += XP_REWARDS.completeOnboarding;
   }
+  await user.save();
+
+  const body: UserResponse = { user: toPublicUser(user) };
+  res.json(body);
+});
+
+/**
+ * PUT /api/users/me/countries/:code — mark a country on the scratch map:
+ * "visited" (been there), "wishlist" (want to go) or "none".
+ */
+usersRouter.put('/me/countries/:code', async (req, res) => {
+  const code = req.params.code.toUpperCase();
+  if (!COUNTRY_CODES.includes(code)) {
+    throw new HttpError(404, 'Unknown country', 'NOT_FOUND');
+  }
+  const { status } = parse(countryStatusSchema, req.body);
+  const user = await currentUser(req.auth!.userId);
+
+  const without = (list: string[]) => list.filter((c) => c !== code);
+  user.visitedCountries = status === 'visited' ? [...without(user.visitedCountries), code] : without(user.visitedCountries);
+  user.wishlistCountries =
+    status === 'wishlist' ? [...without(user.wishlistCountries), code] : without(user.wishlistCountries);
   await user.save();
 
   const body: UserResponse = { user: toPublicUser(user) };
@@ -139,6 +164,7 @@ usersRouter.delete('/me', async (req, res) => {
     Session.deleteMany({ userId: user._id }),
     Token.deleteMany({ userId: user._id }),
     Trip.deleteMany({ ownerId: user._id }),
+    SavedPlace.deleteMany({ userId: user._id }),
   ]);
   await user.deleteOne();
   clearAuthCookies(res);

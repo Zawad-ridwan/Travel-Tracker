@@ -82,6 +82,7 @@ interface ItemFormModalProps {
 export function ItemFormModal({ trip, state, onClose }: ItemFormModalProps) {
   const item = state?.item;
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [removePin, setRemovePin] = useState(false);
 
   const {
     register,
@@ -99,24 +100,26 @@ export function ItemFormModal({ trip, state, onClose }: ItemFormModalProps) {
     if (state) {
       reset(toForm(state.item, state.date));
       setConfirmDelete(false);
+      setRemovePin(false);
     }
   }, [state, reset]);
 
   const add = useTripAction(trip.id, (data: ReturnType<typeof toInput>) => api.trips.addItem(trip.id, data));
-  const update = useTripAction(trip.id, (data: ReturnType<typeof toInput>) =>
+  const update = useTripAction(trip.id, (data: ReturnType<typeof toInput> & { lat?: null; lng?: null }) =>
     api.trips.updateItem(trip.id, item!.id, data),
   );
   const remove = useTripAction(trip.id, () => api.trips.removeItem(trip.id, item!.id), { toastErrors: true });
 
   const onSubmit = handleSubmit((values) => {
-    const action = item ? update : add;
-    action.mutate(toInput(values), {
+    const callbacks = {
       onSuccess: () => {
         toast.success(item ? 'Plan updated' : 'Added to your plan');
         onClose();
       },
-      onError: (error) => showServerErrors(error, setError),
-    });
+      onError: (error: Error) => showServerErrors(error, setError),
+    };
+    if (item) update.mutate({ ...toInput(values), ...(removePin ? { lat: null, lng: null } : {}) }, callbacks);
+    else add.mutate(toInput(values), callbacks);
   });
 
   const onDelete = () => {
@@ -188,6 +191,18 @@ export function ItemFormModal({ trip, state, onClose }: ItemFormModalProps) {
             {...register('cost')}
           />
         </div>
+
+        {item && item.lat !== null && (
+          <label className="-mt-2 flex items-center gap-3 rounded-2xl bg-accent-soft/50 px-3 py-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={removePin}
+              onChange={(e) => setRemovePin(e.target.checked)}
+            />
+            📍 On the map ({item.lat.toFixed(4)}, {item.lng?.toFixed(4)}). Tick to remove the pin.
+          </label>
+        )}
 
         <Textarea
           label="Notes"

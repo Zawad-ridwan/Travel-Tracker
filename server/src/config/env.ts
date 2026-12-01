@@ -42,6 +42,10 @@ const envSchema = z.object({
   CLOUDINARY_API_KEY: optional,
   CLOUDINARY_API_SECRET: optional,
 
+  /** Routes (walking, cycling, driving) from OpenRouteService. Optional: without it, the app
+   *  shows straight-line distances and links to Google Maps for directions. */
+  ORS_API_KEY: optional,
+
   /** "true" on the host: the API also serves the built React app (one service, one address). */
   SERVE_CLIENT: z
     .enum(['true', 'false'])
@@ -68,6 +72,7 @@ export const env = {
   isProduction: data.NODE_ENV === 'production',
   isTest: data.NODE_ENV === 'test',
   emailEnabled: Boolean(data.BREVO_API_KEY && data.EMAIL_FROM_ADDRESS),
+  routingEnabled: Boolean(data.ORS_API_KEY),
   uploadsEnabled: Boolean(
     data.CLOUDINARY_CLOUD_NAME && data.CLOUDINARY_API_KEY && data.CLOUDINARY_API_SECRET,
   ),

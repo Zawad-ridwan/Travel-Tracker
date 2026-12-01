@@ -14,6 +14,8 @@ function item(overrides: Partial<TripItem>): TripItem {
     location: '',
     notes: '',
     cost: null,
+    lat: null,
+    lng: null,
     ...overrides,
   };
 }
@@ -29,6 +31,9 @@ const TRIP: Trip = {
   budget: 0,
   travelers: 1,
   cover: 'sunset',
+  lat: null,
+  lng: null,
+  timezone: null,
   notes: '',
   createdAt: '2026-10-01T00:00:00.000Z',
   updatedAt: '2026-10-01T00:00:00.000Z',

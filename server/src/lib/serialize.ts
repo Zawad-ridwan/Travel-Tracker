@@ -3,10 +3,12 @@ import {
   XP_PER_LEVEL,
   type AdminUserRow,
   type PublicUser,
+  type SavedPlace,
   type Trip,
   type TripCover,
   type TripSummary,
 } from '@tt/shared';
+import type { SavedPlaceDocument } from '../models/SavedPlace';
 import type { TripDocument } from '../models/Trip';
 import type { UserDocument } from '../models/User';
 
@@ -29,6 +31,8 @@ export function toPublicUser(user: UserDocument): PublicUser {
     dreamDestination: user.dreamDestination ?? '',
     profileVisibility: user.profileVisibility,
     onboardingCompleted: user.onboardingCompleted,
+    visitedCountries: [...(user.visitedCountries ?? [])],
+    wishlistCountries: [...(user.wishlistCountries ?? [])],
     xp: user.xp,
     level: levelForXp(user.xp),
     createdAt: user.createdAt.toISOString(),
@@ -60,6 +64,9 @@ export function toTrip(trip: TripDocument): Trip {
     budget: trip.budget,
     travelers: trip.travelers,
     cover: trip.cover,
+    lat: trip.lat ?? null,
+    lng: trip.lng ?? null,
+    timezone: trip.timezone ?? null,
     notes: trip.notes,
     createdAt: trip.createdAt.toISOString(),
     updatedAt: trip.updatedAt.toISOString(),
@@ -75,6 +82,8 @@ export function toTrip(trip: TripDocument): Trip {
         location: item.location ?? '',
         notes: item.notes ?? '',
         cost: item.cost ?? null,
+        lat: item.lat ?? null,
+        lng: item.lng ?? null,
       }))
       .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.order - b.order),
     expenses: trip.expenses
@@ -113,6 +122,9 @@ export interface TripSummaryRow {
   budget: number;
   travelers: number;
   cover: TripCover;
+  lat: number | null;
+  lng: number | null;
+  timezone: string | null;
   createdAt: Date;
   updatedAt: Date;
   spent: number;
@@ -134,11 +146,28 @@ export function toTripSummary(row: TripSummaryRow): TripSummary {
     budget: row.budget ?? 0,
     travelers: row.travelers ?? 1,
     cover: row.cover ?? 'sunset',
+    lat: row.lat ?? null,
+    lng: row.lng ?? null,
+    timezone: row.timezone ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     spent: Math.round((row.spent ?? 0) * 100) / 100,
     plannedCost: Math.round((row.plannedCost ?? 0) * 100) / 100,
     itemCount: row.itemCount ?? 0,
     packing: { total: row.packingTotal ?? 0, packed: row.packingPacked ?? 0 },
+  };
+}
+
+export function toSavedPlace(place: SavedPlaceDocument): SavedPlace {
+  return {
+    id: place.id as string,
+    name: place.name,
+    kind: place.kind,
+    lat: place.lat,
+    lng: place.lng,
+    countryCode: place.countryCode ?? null,
+    ref: place.ref,
+    link: place.link ?? null,
+    createdAt: place.createdAt.toISOString(),
   };
 }

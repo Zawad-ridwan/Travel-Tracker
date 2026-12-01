@@ -42,6 +42,6 @@ describe('currency converter', () => {
       },
     });
     renderConverter();
-      expect(await screen.findByText(/unavailable right now/i, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText(/unavailable right now/i, {}, { timeout: 5000 })).toBeInTheDocument();
   });
 });
