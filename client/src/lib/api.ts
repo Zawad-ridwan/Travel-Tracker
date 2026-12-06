@@ -23,7 +23,8 @@ import {
   type CountryStatus,
   type DestinationResponse,
   type DirectionsInput,
-  type ExperiencesResponse,
+  type ExperienceGroup,
+  type ExperienceGroupResponse,
   type FeedResponse,
   type MapLayersResponse,
   type NearbyCategory,
@@ -263,8 +264,8 @@ export const api = {
   places: {
     search: (q: string) => apiFetch<PlaceSearchResponse>(`/places/search?q=${encodeURIComponent(q)}`),
     get: (id: string) => apiFetch<DestinationResponse>(`/places/${encodeURIComponent(id)}`),
-    experiences: (id: string) =>
-      apiFetch<ExperiencesResponse>(`/places/${encodeURIComponent(id)}/experiences`),
+    experiences: (id: string, group: ExperienceGroup) =>
+      apiFetch<ExperienceGroupResponse>(`/places/${encodeURIComponent(id)}/experiences?group=${group}`),
     weather: (lat: number, lng: number) =>
       apiFetch<WeatherResponse>(`/places/weather?lat=${lat}&lng=${lng}`),
     nearby: (lat: number, lng: number, category: NearbyCategory) =>

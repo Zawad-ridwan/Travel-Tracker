@@ -1,9 +1,7 @@
 import { z } from 'zod';
 import {
   distanceMeters,
-  EXPERIENCE_GROUPS,
   type ExperienceGroup,
-  type ExperiencesResponse,
   type NearbyCategory,
   type OsmPlace,
 } from '@tt/shared';
@@ -214,47 +212,45 @@ export function experienceGroup(tags: Record<string, string>): ExperienceGroup |
   return null;
 }
 
-const experiencesCache = new TtlCache<ExperiencesResponse>(500);
+/**
+ * One small query per group. A single query for everything within several kilometres was too
+ * heavy: busy Overpass servers gave up on it. Named places only; buildings and points ("nw")
+ * except for parks, which are often mapped as relations.
+ */
+const EXPERIENCE_QUERIES: Record<ExperienceGroup, [radius: number, selector: string][]> = {
+  food: [[1000, 'nw["amenity"~"^(restaurant|cafe|food_court|ice_cream)$"]["name"]']],
+  nightlife: [[1500, 'nw["amenity"~"^(bar|pub|nightclub)$"]["name"]']],
+  shopping: [
+    [3000, 'nw["amenity"="marketplace"]["name"]'],
+    [3000, 'nw["shop"~"^(mall|department_store)$"]["name"]'],
+  ],
+  culture: [
+    [3000, 'nw["tourism"~"^(museum|gallery)$"]["name"]'],
+    [3000, 'nw["historic"~"^(castle|fort|monument|ruins)$"]["name"]'],
+    [3000, 'nw["amenity"="theatre"]["name"]'],
+    [3000, 'nw["amenity"="place_of_worship"]["name"]["wikidata"]'],
+  ],
+  outdoors: [
+    [3000, 'nw["tourism"~"^(viewpoint|zoo|theme_park|attraction)$"]["name"]'],
+    [3000, 'nwr["leisure"~"^(park|garden|nature_reserve)$"]["name"]["wikidata"]'],
+    [5000, 'nw["natural"="beach"]["name"]'],
+  ],
+};
 
-/** Named places around a destination, a dozen per group, nearest first. */
-export function experiences(lat: number, lng: number): Promise<ExperiencesResponse> {
+const experiencesCache = new TtlCache<OsmPlace[]>(1000);
+
+/** Named places of one kind around a destination, up to 15, nearest first. */
+export function experiences(lat: number, lng: number, group: ExperienceGroup): Promise<OsmPlace[]> {
   const la = Number(lat.toFixed(3));
   const lo = Number(lng.toFixed(3));
-  return experiencesCache.getOrLoad(`${la},${lo}`, DAY, async () => {
-    const near = (r: number, sel: string) => `nwr${sel}["name"](around:${r},${la},${lo});`;
-    const query =
-      // Kept small so busy servers can answer: a few km round the centre, named places only
-      '[out:json][timeout:20];(' +
-      near(1200, '["amenity"~"^(restaurant|cafe|food_court|ice_cream)$"]') +
-      near(2000, '["amenity"~"^(bar|pub|nightclub)$"]') +
-      near(4000, '["amenity"="marketplace"]') +
-      near(4000, '["shop"~"^(mall|department_store)$"]') +
-      near(4000, '["tourism"~"^(museum|gallery|viewpoint|zoo|theme_park|attraction)$"]') +
-      near(4000, '["historic"~"^(castle|fort|monument|ruins)$"]') +
-      near(4000, '["amenity"="place_of_worship"]["wikidata"]') +
-      near(4000, '["leisure"~"^(park|garden|nature_reserve)$"]["wikidata"]') +
-      near(6000, '["natural"="beach"]') +
-      ');out tags center 400;';
-
-    const elements = await runQuery(query, 22_000);
+  return experiencesCache.getOrLoad(`${group}:${la},${lo}`, DAY, async () => {
+    const parts = EXPERIENCE_QUERIES[group].map(([radius, sel]) => `${sel}(around:${radius},${la},${lo});`).join('');
+    const elements = await runQuery(`[out:json][timeout:12];(${parts});out tags center 150;`, 14_000);
     const from = { lat: la, lng: lo };
-    const buckets = new Map<ExperienceGroup, OsmPlace[]>();
-    for (const e of elements) {
-      const group = experienceGroup(e.tags ?? {});
-      const place = group ? toPlace(e, from) : null;
-      if (!group || !place) continue;
-      buckets.set(group, [...(buckets.get(group) ?? []), place]);
-    }
-
-    return {
-      groups: EXPERIENCE_GROUPS.map(({ id, label }) => ({
-        id,
-        label,
-        places: dedupe(buckets.get(id) ?? [])
-          .sort((a, b) => a.distance - b.distance)
-          .slice(0, 12),
-      })),
-    };
+    const places = elements.flatMap((e) => (experienceGroup(e.tags ?? {}) === group ? (toPlace(e, from) ?? []) : []));
+    return dedupe(places)
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 15);
   });
 }
 

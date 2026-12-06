@@ -79,8 +79,12 @@ export const EXPERIENCE_GROUPS = [
 ] as const;
 export type ExperienceGroup = (typeof EXPERIENCE_GROUPS)[number]['id'];
 
-export interface ExperiencesResponse {
-  groups: { id: ExperienceGroup; label: string; places: OsmPlace[] }[];
+export const EXPERIENCE_GROUP_IDS = EXPERIENCE_GROUPS.map((g) => g.id) as [ExperienceGroup, ...ExperienceGroup[]];
+
+/** One kind of local experience (each tab loads on its own, so busy map servers answer quickly). */
+export interface ExperienceGroupResponse {
+  group: ExperienceGroup;
+  places: OsmPlace[];
 }
 
 /** Everyday essentials around the traveller. */

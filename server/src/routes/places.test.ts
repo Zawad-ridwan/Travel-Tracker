@@ -100,28 +100,34 @@ describe('destination guide', () => {
     expect((await newAgent().get('/api/places/atlantis')).status).toBe(404);
   });
 
-  it('groups local experiences from OpenStreetMap', async () => {
-    stubFetch([
+  it('lists one kind of local experience at a time, with a small query', async () => {
+    const fetchMock = stubFetch([
       [
-        'overpass-api.de',
+        'interpreter',
         {
           elements: [
             { type: 'node', id: 1, lat: 35.011, lon: 135.768, tags: { amenity: 'cafe', name: 'Tea House', cuisine: 'coffee_shop;tea' } },
             { type: 'way', id: 2, center: { lat: 35.02, lon: 135.77 }, tags: { tourism: 'museum', name: 'Kyoto National Museum' } },
             { type: 'node', id: 3, lat: 35.012, lon: 135.769, tags: { amenity: 'bar', name: 'Bar K' } },
-            { type: 'node', id: 4, lat: 35.0, lon: 135.7, tags: { shop: 'bakery', name: 'Not listed' } },
           ],
         },
       ],
     ]);
-    const res = await newAgent().get('/api/places/kyoto/experiences');
+    const food = await newAgent().get('/api/places/kyoto/experiences?group=food');
+    expect(food.status).toBe(200);
+    expect(food.body.group).toBe('food');
+    // Only places of the asked-for kind
+    expect(food.body.places).toEqual([expect.objectContaining({ id: 'n1', name: 'Tea House', type: 'Café', cuisine: 'coffee shop, tea' })]);
+    const query = decodeURIComponent(String(fetchMock.mock.calls[0]![1]?.body));
+    expect(query).toContain('around:1000');
+    expect(query).not.toContain('museum');
 
-    expect(res.status).toBe(200);
-    const group = (id: string) => res.body.groups.find((g: { id: string }) => g.id === id);
-    expect(group('food').places[0]).toMatchObject({ id: 'n1', name: 'Tea House', type: 'Café', cuisine: 'coffee shop, tea' });
-    expect(group('culture').places[0]).toMatchObject({ id: 'w2', type: 'Museum' });
-    expect(group('nightlife').places).toHaveLength(1);
-    expect(group('shopping').places).toEqual([]);
+    const culture = await newAgent().get('/api/places/kyoto/experiences?group=culture');
+    expect(culture.body.places.map((p: { id: string }) => p.id)).toEqual(['w2']);
+  });
+
+  it('rejects unknown kinds of experience', async () => {
+    expect((await newAgent().get('/api/places/kyoto/experiences?group=casinos')).status).toBe(400);
   });
 });
 
