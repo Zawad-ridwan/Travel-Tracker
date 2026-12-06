@@ -1,7 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import { cn } from '@/lib/cn';
 import { pinIcon, youAreHereIcon, type PinTone } from './pins';
 import { TILE_LAYER, WORLD_BOUNDS } from './tiles';

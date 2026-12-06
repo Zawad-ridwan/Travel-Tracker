@@ -164,7 +164,8 @@ This uses the database in `server/.env`, so it also works for the live site's da
 | Tests are slow the first time | They download a small MongoDB for testing (~100 MB) once. |
 | Sign-up works but no email arrives | Without Brevo, look in the terminal for the link. With Brevo, check spam and that the sender is confirmed. |
 | "… is not answering right now" on a guide, the weather or the map | One of the free data services (Wikipedia, Open-Meteo, OpenStreetMap's Overpass) is busy or blocked by your network. Wait a minute and try again. |
-| `The map data service answered 504` in the terminal | That Overpass server is overloaded. The app moves on to the next free server by itself; if all of them are busy, "Near me" and Local experiences say so. Try again in a minute. |
+| `The map data service answered 504` / `aborted due to timeout` / `fetch failed` in the terminal | The free Overpass servers are busy or blocked from your network. The app tries the next server, then searches Nominatim instead (top matches rather than every place) and skips Overpass for 2 minutes, so pages stay quick. Nothing to fix. |
+| "This device has no … voice" in the Phrasebook | The device has no speech voice for that language. The Phrasebook lists steps for your device (Edge's free natural voices, Android voice data…), and each phrase gets a Google Translate button meanwhile. |
 | Google says `redirect_uri_mismatch` | The redirect URI in Google Cloud must be exactly `APP_URL` + `/api/auth/google/callback` (step 6). |
 | Google says "Access blocked: app has not completed verification" | The app is still in Testing: add your Google account under **Test users**, or **Publish app** (step 6). |
 | "This account uses Google" when logging in | That account was made with Google. Use **Continue with Google**, or **Forgot password** to add a password. |

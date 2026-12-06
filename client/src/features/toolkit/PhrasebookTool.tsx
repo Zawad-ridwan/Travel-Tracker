@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Volume2 } from 'lucide-react';
+import { Check, Languages, Volume2 } from 'lucide-react';
 import { Select } from '@/components/forms/Field';
 import { Button } from '@/components/ui';
 import { LANGUAGES, languageForCountry, PHRASE_KEYS, PHRASE_LABELS } from '@/data/phrasebook';
 import { useAuth } from '@/features/auth/useAuth';
 import { usePractice } from '@/features/journeys/useJourneys';
 import { useDefaultCountry } from './useDefaultCountry';
+import { pickVoice, translateLink, voiceHelp } from './voices';
 
 const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
 
@@ -14,7 +15,10 @@ export function PhrasebookTool() {
   const country = useDefaultCountry();
   const [id, setId] = useState(() => languageForCountry(country)?.id ?? 'ja');
   const language = LANGUAGES.find((l) => l.id === id) ?? LANGUAGES[0]!;
-  const [hasVoice, setHasVoice] = useState(true);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  // Until the browser has listed its voices, assume it can speak
+  const voice = pickVoice(voices, language.voice);
+  const hasVoice = canSpeak() && (voices.length === 0 || voice !== null);
   const { isLoggedIn } = useAuth();
   const practice = usePractice();
   const spoken = useRef(0);
@@ -27,22 +31,20 @@ export function PhrasebookTool() {
 
   // Voices load in the background in some browsers
   useEffect(() => {
-    if (!canSpeak()) return setHasVoice(false);
-    const check = () => {
-      const voices = window.speechSynthesis.getVoices();
-      const prefix = language.voice.split('-')[0]!;
-      setHasVoice(voices.length === 0 || voices.some((v) => v.lang.toLowerCase().startsWith(prefix)));
-    };
-    check();
-    window.speechSynthesis.addEventListener('voiceschanged', check);
-    return () => window.speechSynthesis.removeEventListener('voiceschanged', check);
-  }, [language.voice]);
+    if (!canSpeak()) return;
+    const load = () => setVoices(window.speechSynthesis.getVoices());
+    load();
+    window.speechSynthesis.addEventListener('voiceschanged', load);
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', load);
+  }, []);
 
   const speak = (text: string) => {
     if (!canSpeak()) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = language.voice;
+    // Pick the voice ourselves: browsers often fall back to a default (English) voice
+    if (voice) utterance.voice = voice;
     utterance.rate = 0.85;
     window.speechSynthesis.speak(utterance);
     countPractice();
@@ -59,9 +61,15 @@ export function PhrasebookTool() {
       </Select>
       {language.tip && <p className="rounded-2xl bg-sun-soft/60 p-3 text-sm">💡 {language.tip}</p>}
       {!hasVoice && (
-        <p className="text-sm text-muted">
-          This device has no {language.name} voice, so it may read the phrases with an accent (or not at all).
-        </p>
+        <div className="rounded-2xl border border-line bg-surface-2/50 p-3 text-sm">
+          <p className="font-semibold">This device has no {language.name} voice yet.</p>
+          <p className="mt-1 text-muted">The pronunciation under each phrase still helps. To hear them:</p>
+          <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-muted">
+            {voiceHelp(navigator.userAgent, language.name).map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ul>
+        </div>
       )}
       {isLoggedIn && (
         <Button
@@ -87,10 +95,23 @@ export function PhrasebookTool() {
                 </p>
                 {phrase.say && <p className="text-sm italic text-muted">{phrase.say}</p>}
               </div>
-              {canSpeak() && (
+              {hasVoice ? (
                 <Button size="icon-sm" variant="soft" aria-label={`Say "${PHRASE_LABELS[key]}"`} onClick={() => speak(phrase.text)}>
                   <Volume2 />
                 </Button>
+              ) : (
+                // No voice here: Google Translate reads it aloud instead (opens in a new tab)
+                <a
+                  href={translateLink(phrase.text, language.voice)}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={countPractice}
+                  aria-label={`Hear "${PHRASE_LABELS[key]}" on Google Translate`}
+                  title="Hear it on Google Translate"
+                  className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary hover:bg-primary hover:text-primary-fg"
+                >
+                  <Languages className="size-4" />
+                </a>
               )}
             </li>
           );

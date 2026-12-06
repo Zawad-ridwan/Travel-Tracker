@@ -8,6 +8,7 @@ import {
 import { DAY, MINUTE, TtlCache } from '../lib/cache';
 import { env } from '../config/env';
 import { fetchJson, unavailable } from '../lib/fetchJson';
+import { NOMINATIM, nominatimQueue } from '../lib/nominatim';
 
 /**
  * Places from OpenStreetMap through the free Overpass API (© OpenStreetMap contributors, ODbL).
@@ -45,6 +46,7 @@ export function endpointOrder(now = Date.now()) {
 export function resetOverpassServers() {
   failedAt.clear();
   preferred = 0;
+  lastAllFailed = 0;
 }
 
 const elementSchema = z.object({
@@ -59,9 +61,17 @@ type Element = z.infer<typeof elementSchema>;
 
 const responseSchema = z.object({ elements: z.array(z.unknown()) });
 
+/** When a query last failed on every server it tried (0 = the last query worked). */
+let lastAllFailed = 0;
+
+/** Overpass let us down in the last couple of minutes (busy, or blocked from this network). */
+export function overpassResting(now = Date.now()) {
+  return now - lastAllFailed < COOL_DOWN;
+}
+
 /** Runs a query on the first server that answers. `timeoutMs` is per server. */
-async function runQuery(query: string, timeoutMs: number): Promise<Element[]> {
-  for (const url of endpointOrder()) {
+async function runQuery(query: string, timeoutMs: number, maxServers = OVERPASS_ENDPOINTS.length): Promise<Element[]> {
+  for (const url of endpointOrder().slice(0, maxServers)) {
     try {
       const json = responseSchema.safeParse(
         await fetchJson(url, {
@@ -76,6 +86,7 @@ async function runQuery(query: string, timeoutMs: number): Promise<Element[]> {
       if (!json.success) throw unavailable(SERVICE);
       failedAt.delete(url);
       preferred = OVERPASS_ENDPOINTS.indexOf(url);
+      lastAllFailed = 0;
       return json.data.elements.flatMap((e) => {
         const parsed = elementSchema.safeParse(e);
         return parsed.success ? [parsed.data] : [];
@@ -84,7 +95,95 @@ async function runQuery(query: string, timeoutMs: number): Promise<Element[]> {
       failedAt.set(url, Date.now());
     }
   }
+  lastAllFailed = Date.now();
   throw unavailable(SERVICE);
+}
+
+/* ---------------- Fallback: Nominatim ---------------- */
+
+/**
+ * When the Overpass servers are busy or blocked from the server's network, places come from
+ * Nominatim instead (also OpenStreetMap, also free). It searches by kind ("[cafe]") inside a box
+ * and returns its best matches, not every place, so it is the second choice. One request a
+ * second, shared with check-ins (lib/nominatim.ts).
+ */
+const nominatimResultSchema = z.object({
+  osm_type: z.enum(['node', 'way', 'relation']),
+  osm_id: z.number(),
+  lat: z.coerce.number(),
+  lon: z.coerce.number(),
+  category: z.string(),
+  type: z.string(),
+  name: z.string().optional(),
+  address: z.record(z.string(), z.string()).optional(),
+  extratags: z.record(z.string(), z.string()).nullable().optional(),
+});
+
+/** Turns a Nominatim answer into the same shape as an Overpass element, so the rest is shared. */
+function fromNominatim(r: z.infer<typeof nominatimResultSchema>): Element {
+  const a = r.address ?? {};
+  const tags: Record<string, string> = { ...(r.extratags ?? {}), [r.category]: r.type };
+  if (r.name) tags.name = r.name;
+  if (a.road) tags['addr:street'] = a.road;
+  if (a.house_number) tags['addr:housenumber'] = a.house_number;
+  const city = a.city || a.town || a.village || a.suburb;
+  if (city) tags['addr:city'] = city;
+  return { type: r.osm_type, id: r.osm_id, lat: r.lat, lon: r.lon, tags };
+}
+
+/** Searches for each kind of place ("cafe", "museum"…) within `radius` metres. */
+export async function searchNominatim(phrases: string[], lat: number, lng: number, radius: number): Promise<Element[]> {
+  const dLat = radius / 111_320;
+  const dLng = radius / (111_320 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const viewbox = [lng - dLng, lat + dLat, lng + dLng, lat - dLat].map((n) => n.toFixed(5)).join(',');
+
+  const answers = await Promise.allSettled(
+    phrases.map((phrase) =>
+      nominatimQueue(() =>
+        fetchJson(
+          `${NOMINATIM}/search?${new URLSearchParams({
+            q: `[${phrase}]`,
+            format: 'jsonv2',
+            viewbox,
+            bounded: '1',
+            limit: '40',
+            extratags: '1',
+            addressdetails: '1',
+            'accept-language': 'en',
+          })}`,
+          { service: SERVICE, timeoutMs: 10_000 },
+        ),
+      ),
+    ),
+  );
+  if (answers.every((a) => a.status === 'rejected')) throw unavailable(SERVICE);
+
+  return answers.flatMap((a) =>
+    a.status === 'fulfilled' && Array.isArray(a.value)
+      ? a.value.flatMap((item) => {
+          const parsed = nominatimResultSchema.safeParse(item);
+          return parsed.success ? [fromNominatim(parsed.data)] : [];
+        })
+      : [],
+  );
+}
+
+/**
+ * Overpass first (complete lists); Nominatim when Overpass fails. While every Overpass server
+ * is resting after failures, it goes straight to Nominatim, so pages don't wait for timeouts.
+ */
+async function findPlaces(
+  overpass: { query: string; timeoutMs: number },
+  nominatim: { phrases: string[]; lat: number; lng: number; radius: number },
+): Promise<Element[]> {
+  if (!overpassResting()) {
+    try {
+      return await runQuery(overpass.query, overpass.timeoutMs, 2);
+    } catch {
+      // Fall back below
+    }
+  }
+  return searchNominatim(nominatim.phrases, nominatim.lat, nominatim.lng, nominatim.radius);
 }
 
 /** What a tag combination is called in the app. */
@@ -179,6 +278,18 @@ const NEARBY_SELECTORS: Record<NearbyCategory, string[]> = {
   transit: ['["railway"="station"]', '["public_transport"="station"]', '["amenity"="bus_station"]', '["highway"="bus_stop"]["name"]'],
 };
 
+/** The same kinds of place, as Nominatim words (fallback). */
+const NEARBY_PHRASES: Record<NearbyCategory, string[]> = {
+  cafe: ['cafe'],
+  food: ['restaurant', 'fast food'],
+  atm: ['atm', 'bank'],
+  pharmacy: ['pharmacy'],
+  toilets: ['toilets'],
+  hospital: ['hospital', 'clinic'],
+  supermarket: ['supermarket', 'convenience store'],
+  transit: ['bus station', 'railway station'],
+};
+
 const nearbyCache = new TtlCache<OsmPlace[]>(1000);
 
 /** Up to 40 places of one kind within about 1.2 km, nearest first. */
@@ -188,7 +299,10 @@ export function nearby(lat: number, lng: number, category: NearbyCategory): Prom
   const lo = Number(lng.toFixed(3));
   return nearbyCache.getOrLoad(`${category}:${la},${lo}`, 10 * MINUTE, async () => {
     const parts = NEARBY_SELECTORS[category].map((sel) => `nwr${sel}(around:1200,${la},${lo});`).join('');
-    const elements = await runQuery(`[out:json][timeout:12];(${parts});out tags center 120;`, 13_000);
+    const elements = await findPlaces(
+      { query: `[out:json][timeout:10];(${parts});out tags center 120;`, timeoutMs: 11_000 },
+      { phrases: NEARBY_PHRASES[category], lat: la, lng: lo, radius: 1200 },
+    );
     return dedupe(elements.flatMap((e) => toPlace(e, { lat: la, lng: lo }) ?? []))
       .sort((a, b) => a.distance - b.distance)
       .slice(0, 40);
@@ -237,6 +351,15 @@ const EXPERIENCE_QUERIES: Record<ExperienceGroup, [radius: number, selector: str
   ],
 };
 
+/** The same groups as Nominatim words (fallback), with how far to look. */
+const EXPERIENCE_PHRASES: Record<ExperienceGroup, { radius: number; phrases: string[] }> = {
+  food: { radius: 1500, phrases: ['restaurant', 'cafe'] },
+  nightlife: { radius: 2000, phrases: ['bar', 'pub', 'nightclub'] },
+  shopping: { radius: 3000, phrases: ['marketplace', 'mall', 'department store'] },
+  culture: { radius: 3000, phrases: ['museum', 'monument', 'castle', 'art gallery'] },
+  outdoors: { radius: 4000, phrases: ['park', 'viewpoint', 'attraction', 'beach'] },
+};
+
 const experiencesCache = new TtlCache<OsmPlace[]>(1000);
 
 /** Named places of one kind around a destination, up to 15, nearest first. */
@@ -245,9 +368,16 @@ export function experiences(lat: number, lng: number, group: ExperienceGroup): P
   const lo = Number(lng.toFixed(3));
   return experiencesCache.getOrLoad(`${group}:${la},${lo}`, DAY, async () => {
     const parts = EXPERIENCE_QUERIES[group].map(([radius, sel]) => `${sel}(around:${radius},${la},${lo});`).join('');
-    const elements = await runQuery(`[out:json][timeout:12];(${parts});out tags center 150;`, 14_000);
+    const elements = await findPlaces(
+      { query: `[out:json][timeout:12];(${parts});out tags center 150;`, timeoutMs: 13_000 },
+      { ...EXPERIENCE_PHRASES[group], lat: la, lng: lo },
+    );
     const from = { lat: la, lng: lo };
-    const places = elements.flatMap((e) => (experienceGroup(e.tags ?? {}) === group ? (toPlace(e, from) ?? []) : []));
+    const places = elements.flatMap((e) => {
+      const tags = e.tags ?? {};
+      // Named places of this group only
+      return tags.name && experienceGroup(tags) === group ? (toPlace(e, from) ?? []) : [];
+    });
     return dedupe(places)
       .sort((a, b) => a.distance - b.distance)
       .slice(0, 15);

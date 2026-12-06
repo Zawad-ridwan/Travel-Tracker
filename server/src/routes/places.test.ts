@@ -205,6 +205,35 @@ describe('busy map data servers', () => {
     expect(String(fetchMock.mock.calls[0]![0])).toContain('overpass-api.de');
   });
 
+  it('falls back to Nominatim when every Overpass server is down, then skips Overpass for a while', async () => {
+    const fetchMock = stubFetch([
+      ['interpreter', new Response('busy', { status: 504 })],
+      [
+        'nominatim.openstreetmap.org/search',
+        (url: string) =>
+          url.includes(encodeURIComponent('[museum]'))
+            ? [
+                { osm_type: 'way', osm_id: 7, lat: '23.7153', lon: '90.4069', category: 'tourism', type: 'museum', name: 'Bangladesh National Museum', address: { road: 'Shahbagh Road', city: 'Dhaka' }, extratags: { opening_hours: 'Sa-Th 10:30-17:30' } },
+                { osm_type: 'node', osm_id: 8, lat: '23.72', lon: '90.41', category: 'tourism', type: 'museum', name: '' },
+              ]
+            : [],
+      ],
+    ]);
+    const res = await newAgent().get('/api/places/dhaka/experiences?group=culture');
+    expect(res.status).toBe(200);
+    // Unnamed places are left out
+    expect(res.body.places).toEqual([
+      expect.objectContaining({ id: 'w7', name: 'Bangladesh National Museum', type: 'Museum', address: 'Shahbagh Road, Dhaka', openingHours: 'Sa-Th 10:30-17:30' }),
+    ]);
+    // The search stays inside a small box round the place
+    const search = fetchMock.mock.calls.map(([u]) => String(u)).find((u) => u.includes('/search'))!;
+    expect(search).toContain('bounded=1');
+
+    fetchMock.mockClear();
+    await newAgent().get('/api/places/dhaka/experiences?group=food').expect(200);
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('interpreter'))).toBe(false);
+  });
+
   it('answers a friendly 502 when every server is down', async () => {
     stubFetch([['interpreter', new Response('busy', { status: 504 })]]);
     const res = await newAgent().get('/api/places/nearby?lat=23.8103&lng=90.4125&category=cafe');

@@ -190,11 +190,11 @@ All free, and none of them need an account (except the optional routing key):
 | City search, time zones | [Open-Meteo Geocoding](https://open-meteo.com) (GeoNames) | CC BY 4.0 |
 | Weather | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 |
 | Guides and sights | [Wikivoyage](https://en.wikivoyage.org) and [Wikipedia](https://en.wikipedia.org) | CC BY-SA 4.0 |
-| Local places, nearby essentials | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API (private.coffee, overpass-api.de and VK Maps servers, tried in turn) | ODbL |
+| Local places, nearby essentials | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API (private.coffee, overpass-api.de and VK Maps servers, tried in turn), with Nominatim search as the fallback | ODbL |
 | Map pictures | [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) | Free, no key, with attribution (light use) |
 | Country shapes | Natural Earth via [world-atlas](https://github.com/topojson/world-atlas) | Public domain |
 | Routes (optional) | [OpenRouteService](https://openrouteservice.org) | Free key, 2,000 a day |
-| Place names for check-ins | [Nominatim](https://nominatim.org) (OpenStreetMap) | ODbL; at most 1 request a second |
+| Place names for check-ins, fallback place search | [Nominatim](https://nominatim.org) (OpenStreetMap) | ODbL; at most 1 request a second (one shared queue) |
 
 The server caches every answer (guides for a day, weather for 30 minutes, nearby places for
 10 minutes) so the app stays well inside these services' fair-use limits. The app shows the

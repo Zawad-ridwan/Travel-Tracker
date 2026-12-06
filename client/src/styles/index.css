@@ -271,18 +271,22 @@
   fill-opacity: 0.12;
 }
 
-/* Popups in the app's style */
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip {
+/* Popups in the app's style (".leaflet-container" makes these beat Leaflet's white defaults) */
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip {
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-lift);
 }
-.leaflet-popup-content-wrapper {
+.leaflet-container .leaflet-popup-content-wrapper {
+  border: 1px solid var(--line);
   border-radius: 1rem;
 }
 .leaflet-container a.leaflet-popup-close-button {
   color: var(--ink-muted);
+}
+.leaflet-container a.leaflet-popup-close-button:hover {
+  color: var(--ink);
 }
 .tt-popup-btn {
   display: flex;
@@ -295,7 +299,11 @@
   color: var(--ink);
   background: var(--surface);
 }
+.leaflet-container a.tt-popup-btn {
+  color: var(--ink);
+}
 .tt-popup-btn:hover,
+.leaflet-container a.tt-popup-btn:hover,
 .tt-popup-btn[aria-pressed='true'] {
   border-color: var(--primary);
   background: var(--primary-soft);
@@ -309,6 +317,7 @@
 }
 
 .dark .leaflet-control-zoom a,
+.dark .leaflet-control-zoom a.leaflet-disabled,
 .dark .leaflet-control-attribution {
   background: var(--surface);
   color: var(--ink);
