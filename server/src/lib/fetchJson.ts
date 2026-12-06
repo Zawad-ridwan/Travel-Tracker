@@ -2,8 +2,11 @@ import { APP_NAME } from '@tt/shared';
 import { env } from '../config/env';
 import { HttpError } from '../middleware/errors';
 
-/** Free services ask apps to say who they are. */
-export const USER_AGENT = `${APP_NAME.replace(/\s/g, '')}/0.5 (+${env.APP_URL})`;
+/**
+ * Free services ask apps to say who they are and how to reach them (Wikimedia and OpenStreetMap
+ * may refuse requests that don't), so the sender email is added when there is one.
+ */
+export const USER_AGENT = `${APP_NAME.replace(/\s/g, '')}/0.5 (+${env.APP_URL}${env.EMAIL_FROM_ADDRESS ? `; ${env.EMAIL_FROM_ADDRESS}` : ''})`;
 
 interface FetchOptions {
   /** Shown to the user if the service fails, e.g. "The weather service". */

@@ -16,16 +16,31 @@ const summarySchema = z.object({
   extract: z.string().default(''),
   coordinates: z.object({ lat: z.number(), lon: z.number() }).optional(),
   thumbnail: z.object({ source: z.string() }).optional(),
+  originalimage: z.object({ source: z.string(), width: z.number() }).optional(),
   content_urls: z.object({ desktop: z.object({ page: z.string() }) }).optional(),
 });
 type RawSummary = z.infer<typeof summarySchema> & { source: PlaceSummary['source'] };
 
 const summaryCache = new TtlCache<RawSummary | null>(2000);
 
-/** Asks Wikimedia for a bigger thumbnail than the 320px default ("…/320px-x.jpg" → "…/800px-x.jpg"). */
-export function largerImage(url: string | undefined, width = 800) {
+/** Thumbnail widths Wikimedia keeps ready; other widths are slower and may be limited. */
+type StandardWidth = 330 | 500 | 960 | 1280;
+/** Formats a browser can show as they are. */
+const WEB_IMAGE = /\.(jpe?g|png|webp|gif)$/i;
+
+/**
+ * A sharper version of an article's photo ("…/330px-x.jpg" → "…/960px-x.jpg").
+ * Wikimedia cannot make a thumbnail wider than the original (it answers with an error and the
+ * card shows no photo), so for small originals the original itself is used.
+ */
+export function largerImage(
+  url: string | undefined,
+  width: StandardWidth = 960,
+  original?: { source: string; width: number },
+) {
   if (!url) return null;
-  return url.replace(/\/\d+px-/, `/${width}px-`);
+  if (original && original.width <= width) return WEB_IMAGE.test(original.source) ? original.source : url;
+  return /\/\d+px-/.test(url) ? url.replace(/\/\d+px-/, `/${width}px-`) : url;
 }
 
 async function fetchSummary(source: PlaceSummary['source'], title: string) {
@@ -84,7 +99,9 @@ export async function placeSummary(place: PlaceResult, wikiTitle?: string): Prom
     extract: text.extract,
     url: text.content_urls?.desktop.page ?? `https://en.${text.source}.org/wiki/${encodeURIComponent(text.title)}`,
     source: text.source,
-    image: largerImage(pedia?.thumbnail?.source ?? voyage?.thumbnail?.source),
+    image: pedia?.thumbnail
+      ? largerImage(pedia.thumbnail.source, 1280, pedia.originalimage)
+      : largerImage(voyage?.thumbnail?.source, 1280, voyage?.originalimage),
   };
 }
 
@@ -92,7 +109,7 @@ export async function placeSummary(place: PlaceResult, wikiTitle?: string): Prom
 export async function placeImage(title: string): Promise<string | null> {
   try {
     const summary = await fetchSummary('wikipedia', title);
-    return largerImage(summary?.thumbnail?.source, 640);
+    return largerImage(summary?.thumbnail?.source, 960, summary?.originalimage);
   } catch {
     return null;
   }

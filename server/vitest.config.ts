@@ -16,6 +16,10 @@ export default defineConfig({
       CLOUDINARY_API_KEY: '',
       CLOUDINARY_API_SECRET: '',
       ORS_API_KEY: '',
+      OVERPASS_URLS: '',
+      // Google sign-in is tested against a fake Google (stubFetch), never the real one
+      GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com',
+      GOOGLE_CLIENT_SECRET: 'test-google-secret',
     },
     setupFiles: ['./src/test/setup.ts'],
     // The first run downloads a MongoDB binary (~100 MB), which can take a while

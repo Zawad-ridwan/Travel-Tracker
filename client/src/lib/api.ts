@@ -37,6 +37,7 @@ import {
   type DeleteAccountInput,
   type ExchangeRates,
   type ForgotPasswordInput,
+  type AuthProvidersResponse,
   type HealthResponse,
   type LoginInput,
   type MessageResponse,
@@ -191,6 +192,9 @@ export const api = {
       apiFetch<MessageResponse>('/auth/forgot-password', { method: 'POST', body: data }),
     resetPassword: (data: ResetPasswordInput) =>
       apiFetch<MessageResponse>('/auth/reset-password', { method: 'POST', body: data }),
+    providers: () => apiFetch<AuthProvidersResponse>('/auth/providers', { retryOnExpired: false }),
+    /** A full-page link (not a fetch): the browser goes to Google and comes back logged in. */
+    googleUrl: (next = '/') => `${BASE_URL}${API_PREFIX}/auth/google?next=${encodeURIComponent(next)}`,
   },
 
   users: {

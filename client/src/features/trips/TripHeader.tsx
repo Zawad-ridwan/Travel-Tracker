@@ -60,7 +60,7 @@ export function TripHeader({ trip, onEdit, onExport, onDelete, exporting }: Trip
             )}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <p className="inline-flex rounded-full bg-white px-4 py-1.5 text-sm font-bold text-ink">
+            <p className="inline-flex rounded-full bg-white px-4 py-1.5 text-sm font-bold text-on-light">
               {tripCountdown(trip.startDate, trip.endDate)}
             </p>
             <LocalConditions trip={trip} showWeather={phase !== 'past'} />

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { loginSchema, type LoginInput } from '@tt/shared';
 import { PasswordInput } from '@/components/forms/PasswordInput';
 import { Button, Input } from '@/components/ui';
+import { GoogleButton } from '@/features/auth/GoogleButton';
 import { useSetUser } from '@/features/auth/useAuth';
 import { api } from '@/lib/api';
 import { firstName } from '@/lib/format';
@@ -40,9 +41,13 @@ export default function LoginPage() {
       <h1 className="text-4xl font-semibold">Welcome back</h1>
       <p className="mt-2 text-muted">Log in to continue your journey.</p>
 
+      <div className="mt-8">
+        <GoogleButton label="Continue with Google" />
+      </div>
+
       <form
         onSubmit={handleSubmit((data) => login.mutate(data))}
-        className="mt-8 flex flex-col gap-4"
+        className="mt-6 flex flex-col gap-4"
         noValidate
       >
         <Input

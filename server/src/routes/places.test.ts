@@ -69,7 +69,7 @@ describe('destination guide', () => {
     expect(res.body.place).toMatchObject({ id: 'kyoto', name: 'Kyoto', timezone: 'Asia/Tokyo' });
     // Wikivoyage's intro was too short, so Wikipedia's is used; the photo is made larger
     expect(res.body.summary).toMatchObject({ source: 'wikipedia', title: 'Kyoto' });
-    expect(res.body.summary.image).toContain('/800px-');
+    expect(res.body.summary.image).toContain('/1280px-');
     expect(res.body.sights.map((s: { title: string }) => s.title)).toEqual(['Kinkaku-ji', 'Nishiki Market']);
     expect(res.body.sights[0]).toMatchObject({ id: 'wp:1', image: 'https://upload.wikimedia.org/k.jpg' });
   });
@@ -174,6 +174,36 @@ describe('weather and nearby', () => {
     // The query is sent as a form to Overpass
     const [, init] = fetchMock.mock.calls[0]!;
     expect(String(init?.body)).toContain(encodeURIComponent('"amenity"~"^(atm|bank|bureau_de_change)$"'));
+  });
+});
+
+describe('busy map data servers', () => {
+  const ATM = { elements: [{ type: 'node', id: 11, lat: 23.8105, lon: 90.4127, tags: { amenity: 'bank', name: 'City Bank' } }] };
+
+  it('moves on to the next server when one answers 504, then keeps using the one that worked', async () => {
+    const fetchMock = stubFetch([
+      ['private.coffee', new Response('Gateway Timeout', { status: 504 })],
+      ['overpass-api.de', ATM],
+    ]);
+    const first = await newAgent().get('/api/places/nearby?lat=23.8103&lng=90.4125&category=atm');
+    expect(first.status).toBe(200);
+    expect(first.body.places[0].name).toBe('City Bank');
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      expect.stringContaining('private.coffee'),
+      expect.stringContaining('overpass-api.de'),
+    ]);
+
+    fetchMock.mockClear();
+    await newAgent().get('/api/places/nearby?lat=23.8103&lng=90.4125&category=pharmacy').expect(200);
+    expect(fetchMock.mock.calls).toHaveLength(1);
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('overpass-api.de');
+  });
+
+  it('answers a friendly 502 when every server is down', async () => {
+    stubFetch([['interpreter', new Response('busy', { status: 504 })]]);
+    const res = await newAgent().get('/api/places/nearby?lat=23.8103&lng=90.4125&category=cafe');
+    expect(res.status).toBe(502);
+    expect(res.body.error.message).toMatch(/map data service/i);
   });
 });
 

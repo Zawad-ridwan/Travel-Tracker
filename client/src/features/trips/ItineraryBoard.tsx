@@ -41,6 +41,7 @@ import {
 } from './itinerary';
 import { KIND_META } from './kinds';
 import { RouteModal } from './RouteModal';
+import { formatTimeRange } from './timeRange';
 import { useTripAction } from './useTrips';
 
 /** The day-by-day plan. Drag the handle to move plans between days, or tap a plan to edit it. */
@@ -351,8 +352,7 @@ function ItemCard({ item, currency, onOpen, handle, lifted }: ItemCardProps) {
             {item.time && (
               <span className="inline-flex items-center gap-1">
                 <Clock className="size-3.5" />
-                {item.time}
-                {item.endTime && `–${item.endTime}`}
+                {formatTimeRange(item.time, item.endTime)}
               </span>
             )}
             {item.location && (

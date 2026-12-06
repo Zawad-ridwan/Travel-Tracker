@@ -57,6 +57,8 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-ink: var(--ink);
+  /* Dark text that stays dark in both themes, for labels on white pills over photos */
+  --color-on-light: #1f2a37;
   --color-muted: var(--ink-muted);
   --color-line: var(--line);
   --color-primary: var(--primary);

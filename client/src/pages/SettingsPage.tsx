@@ -42,8 +42,8 @@ export default function SettingsPage() {
       </div>
       <ProfileSection user={user} />
       <PrivacySection user={user} />
-      <PasswordSection />
-      <DangerZone />
+      <PasswordSection user={user} />
+      <DangerZone user={user} />
     </div>
   );
 }
@@ -281,7 +281,8 @@ function PrivacySection({ user }: { user: PublicUser }) {
 
 /* ---------------- Password ---------------- */
 
-function PasswordSection() {
+function PasswordSection({ user }: { user: PublicUser }) {
+  const queryClient = useQueryClient();
   const {
     register,
     handleSubmit,
@@ -299,19 +300,30 @@ function PasswordSection() {
     onSuccess: ({ message }) => {
       reset();
       toast.success(message);
+      // A Google account now has a password too
+      void queryClient.invalidateQueries({ queryKey: ME_KEY });
     },
     onError: (error) => showServerErrors(error, setError),
   });
 
   return (
-    <Section title="Password" description="Changing it logs you out on your other devices.">
+    <Section
+      title={user.hasPassword ? 'Password' : 'Set a password'}
+      description={
+        user.hasPassword
+          ? `Changing it logs you out on your other devices.${user.googleLinked ? ' You can also log in with Google.' : ''}`
+          : 'You joined with Google. Add a password to also log in with your email address.'
+      }
+    >
       <form onSubmit={handleSubmit((v) => change.mutate(v))} className="flex flex-col gap-5" noValidate>
-        <PasswordInput
-          label="Current password"
-          autoComplete="current-password"
-          error={errors.currentPassword?.message}
-          {...register('currentPassword')}
-        />
+        {user.hasPassword && (
+          <PasswordInput
+            label="Current password"
+            autoComplete="current-password"
+            error={errors.currentPassword?.message}
+            {...register('currentPassword')}
+          />
+        )}
         <PasswordInput
           label="New password"
           autoComplete="new-password"
@@ -320,7 +332,7 @@ function PasswordSection() {
           {...register('newPassword')}
         />
         <Button type="submit" variant="secondary" className="self-start" loading={change.isPending}>
-          Change password
+          {user.hasPassword ? 'Change password' : 'Set password'}
         </Button>
       </form>
     </Section>
@@ -329,7 +341,7 @@ function PasswordSection() {
 
 /* ---------------- Delete account ---------------- */
 
-function DangerZone() {
+function DangerZone({ user }: { user: PublicUser }) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string>();
@@ -337,7 +349,9 @@ function DangerZone() {
   const queryClient = useQueryClient();
 
   const remove = useMutation({
-    mutationFn: () => api.users.deleteAccount({ password }),
+    // Google-only accounts have no password, so they type their email instead
+    mutationFn: () =>
+      api.users.deleteAccount(user.hasPassword ? { password, confirmEmail: '' } : { password: '', confirmEmail: password }),
     onSuccess: () => {
       toast('Your account has been deleted. Safe travels.');
       // Leave this page first, so the login guard does not redirect to the log in page
@@ -365,7 +379,7 @@ function DangerZone() {
           }
         }}
         title="Delete your account?"
-        description="This cannot be undone. Enter your password to confirm."
+        description={`This cannot be undone. ${user.hasPassword ? 'Enter your password' : 'Type your email address'} to confirm.`}
         footer={
           <>
             <Button variant="ghost" onClick={() => setOpen(false)}>
@@ -382,16 +396,31 @@ function DangerZone() {
           </>
         }
       >
-        <PasswordInput
-          label="Password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value);
-            setError(undefined);
-          }}
-          error={error}
-        />
+        {user.hasPassword ? (
+          <PasswordInput
+            label="Password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError(undefined);
+            }}
+            error={error}
+          />
+        ) : (
+          <Input
+            label="Your email address"
+            type="email"
+            autoComplete="off"
+            placeholder={user.email}
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError(undefined);
+            }}
+            error={error}
+          />
+        )}
       </Modal>
     </Section>
   );

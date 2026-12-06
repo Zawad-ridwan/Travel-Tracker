@@ -42,6 +42,7 @@ about 30–60 seconds; later visits are fast.
    | `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME` | from SETUP.md step 3 |
    | `ORS_API_KEY` | optional, from SETUP.md step 5 |
    | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | from SETUP.md step 4 |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional, from SETUP.md step 6 (add the live addresses to the Google client too) |
 
    Render sets `PORT` itself; do not add it.
 

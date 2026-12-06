@@ -21,7 +21,9 @@ export function hashPassword(password: string) {
   return bcrypt.hash(password, BCRYPT_ROUNDS);
 }
 
-export function checkPassword(password: string, hash: string) {
+/** False for accounts without a password (joined with Google). */
+export async function checkPassword(password: string, hash: string | null | undefined) {
+  if (!hash) return false;
   return bcrypt.compare(password, hash);
 }
 

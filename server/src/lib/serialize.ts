@@ -39,6 +39,8 @@ export function toPublicUser(user: UserDocument): PublicUser {
     visitedCountries: [...(user.visitedCountries ?? [])],
     wishlistCountries: [...(user.wishlistCountries ?? [])],
     hideExactLocations: user.hideExactLocations ?? false,
+    hasPassword: user.passwordSet !== false,
+    googleLinked: Boolean(user.googleId),
     xp: user.xp,
     level: levelForXp(user.xp),
     createdAt: user.createdAt.toISOString(),

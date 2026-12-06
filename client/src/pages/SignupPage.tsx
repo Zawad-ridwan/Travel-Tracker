@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { signupSchema, type SignupInput } from '@tt/shared';
 import { PasswordInput } from '@/components/forms/PasswordInput';
 import { Button, Input } from '@/components/ui';
+import { GoogleButton } from '@/features/auth/GoogleButton';
 import { useSetUser } from '@/features/auth/useAuth';
 import { api } from '@/lib/api';
 import { firstName } from '@/lib/format';
@@ -41,9 +42,13 @@ export default function SignupPage() {
       <h1 className="text-4xl font-semibold">Start your passport</h1>
       <p className="mt-2 text-muted">Free forever. Your first stamp is waiting.</p>
 
+      <div className="mt-8">
+        <GoogleButton label="Sign up with Google" />
+      </div>
+
       <form
         onSubmit={handleSubmit((data) => signup.mutate(data))}
-        className="mt-8 flex flex-col gap-4"
+        className="mt-6 flex flex-col gap-4"
         noValidate
       >
         <Input

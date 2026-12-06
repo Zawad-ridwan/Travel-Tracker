@@ -52,6 +52,24 @@ export function rankDestinations(profile: FeedProfile | null, day = new Date().t
   return scored.sort((a, b) => b.score - a.score);
 }
 
+/** How long the feed waits for a photo. Slow photos keep loading and are ready next time. */
+const IMAGE_WAIT_MS = 3500;
+
+function imageInTime(title: string): Promise<string | null> {
+  return Promise.race([placeImage(title), new Promise<null>((resolve) => setTimeout(() => resolve(null), IMAGE_WAIT_MS).unref())]);
+}
+
+/**
+ * Looks up every destination's photo once after the server starts, one at a time,
+ * so the Explore page has its photos ready instead of waiting on Wikipedia.
+ */
+export async function warmFeedImages() {
+  for (const d of DESTINATIONS) {
+    await placeImage(d.wiki);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
 async function withImage(d: CuratedDestination, reason: string): Promise<FeedItem> {
   return {
     id: d.slug,
@@ -59,7 +77,7 @@ async function withImage(d: CuratedDestination, reason: string): Promise<FeedIte
     countryCode: d.countryCode,
     region: d.region,
     blurb: d.blurb,
-    image: await placeImage(d.wiki),
+    image: await imageInTime(d.wiki),
     reason,
   };
 }
