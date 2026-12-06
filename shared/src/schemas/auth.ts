@@ -60,12 +60,17 @@ export const verifyEmailSchema = z.object({
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, 'Enter your current password').max(128),
+  /** Empty for Google accounts setting their first password. */
+  currentPassword: z.string().max(128),
   newPassword: passwordSchema,
 });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 export const deleteAccountSchema = z.object({
-  password: z.string().min(1, 'Enter your password to confirm').max(128),
+  /** Accounts with a password confirm with it… */
+  password: z.string().max(128).default(''),
+  /** …Google-only accounts type their email instead. */
+  confirmEmail: z.string().trim().max(254).default(''),
 });
-export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
+/** What the app sends (either field may be left out). */
+export type DeleteAccountInput = z.input<typeof deleteAccountSchema>;

@@ -132,32 +132,53 @@ usersRouter.delete('/me/avatar', async (req, res) => {
 usersRouter.post('/me/password', async (req, res) => {
   const { currentPassword, newPassword } = parse(changePasswordSchema, req.body);
   const user = await currentUser(req.auth!.userId, true);
+  const firstPassword = !user.passwordHash;
 
-  if (!(await checkPassword(currentPassword, user.passwordHash))) {
-    throw new HttpError(400, 'Your current password is not right', 'WRONG_PASSWORD', {
-      currentPassword: ['This is not your current password'],
-    });
+  // People who joined with Google set their first password without a current one
+  if (!firstPassword) {
+    if (!currentPassword) {
+      throw new HttpError(400, 'Enter your current password', 'VALIDATION_ERROR', {
+        currentPassword: ['Enter your current password'],
+      });
+    }
+    if (!(await checkPassword(currentPassword, user.passwordHash))) {
+      throw new HttpError(400, 'Your current password is not right', 'WRONG_PASSWORD', {
+        currentPassword: ['This is not your current password'],
+      });
+    }
   }
 
   user.passwordHash = await hashPassword(newPassword);
+  user.passwordSet = true;
   await user.save();
   await Session.deleteMany({
     userId: user._id,
     _id: { $ne: new Types.ObjectId(req.auth!.sessionId) },
   });
 
-  const body: MessageResponse = { message: 'Password changed. Other devices were logged out.' };
+  const body: MessageResponse = {
+    message: firstPassword
+      ? 'Password set. You can now log in with your email too.'
+      : 'Password changed. Other devices were logged out.',
+  };
   res.json(body);
 });
 
 /** DELETE /api/users/me — permanently delete the account and everything linked to it. */
 usersRouter.delete('/me', async (req, res) => {
-  const { password } = parse(deleteAccountSchema, req.body);
+  const { password, confirmEmail } = parse(deleteAccountSchema, req.body);
   const user = await currentUser(req.auth!.userId, true);
 
-  if (!(await checkPassword(password, user.passwordHash))) {
-    throw new HttpError(400, 'That password is not right', 'WRONG_PASSWORD', {
-      password: ['That password is not right'],
+  if (user.passwordHash) {
+    if (!password || !(await checkPassword(password, user.passwordHash))) {
+      throw new HttpError(400, 'That password is not right', 'WRONG_PASSWORD', {
+        password: ['That password is not right'],
+      });
+    }
+  } else if (confirmEmail.toLowerCase() !== user.email) {
+    // Google-only accounts confirm by typing their email address
+    throw new HttpError(400, 'Type your email address exactly to confirm', 'WRONG_CONFIRMATION', {
+      confirmEmail: ['Type your email address exactly to confirm'],
     });
   }
 

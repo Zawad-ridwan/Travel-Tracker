@@ -72,6 +72,9 @@ export function useFeed() {
     queryFn: api.places.feed,
     enabled: !isLoading,
     staleTime: 30 * 60_000,
+    // Photos the server was still fetching arrive a few seconds later: ask again (at most twice)
+    refetchInterval: (query) =>
+      query.state.data?.items.some((item) => !item.image) && query.state.dataUpdateCount < 3 ? 6000 : false,
   });
 }
 

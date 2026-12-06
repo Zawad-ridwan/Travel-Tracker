@@ -40,7 +40,12 @@ describe('guides', () => {
   });
 
   it('asks for bigger photos', () => {
-    expect(largerImage('https://upload.wikimedia.org/a/b/320px-X.jpg')).toBe('https://upload.wikimedia.org/a/b/800px-X.jpg');
+    expect(largerImage('https://upload.wikimedia.org/a/b/320px-X.jpg')).toBe('https://upload.wikimedia.org/a/b/960px-X.jpg');
+    // Never wider than the original: Wikimedia would answer with an error
+    expect(largerImage('https://u.org/thumb/a/X.jpg/330px-X.jpg', 960, { source: 'https://u.org/a/X.jpg', width: 700 })).toBe('https://u.org/a/X.jpg');
+    // A small original the browser cannot show (e.g. TIFF) keeps the ready-made thumbnail
+    expect(largerImage('https://u.org/thumb/a/X.tif/330px-X.tif.jpg', 960, { source: 'https://u.org/a/X.tif', width: 700 })).toBe('https://u.org/thumb/a/X.tif/330px-X.tif.jpg');
+    expect(largerImage('https://u.org/thumb/a/X.jpg/330px-X.jpg', 960, { source: 'https://u.org/a/X.jpg', width: 4000 })).toBe('https://u.org/thumb/a/X.jpg/960px-X.jpg');
     expect(largerImage(undefined)).toBeNull();
   });
 });

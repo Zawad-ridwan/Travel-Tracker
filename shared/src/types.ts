@@ -43,9 +43,18 @@ export interface PublicUser {
   wishlistCountries: string[];
   /** Privacy: check-ins are saved about 1 km off instead of exactly. */
   hideExactLocations: boolean;
+  /** False for people who joined with Google and have not set a password yet. */
+  hasPassword: boolean;
+  /** "Continue with Google" works for this account. */
+  googleLinked: boolean;
   xp: number;
   level: number;
   createdAt: string;
+}
+
+/** Which ways to log in this server offers. */
+export interface AuthProvidersResponse {
+  google: boolean;
 }
 
 export interface UserResponse {

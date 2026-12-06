@@ -51,6 +51,8 @@ export function createApp() {
             // Guide photos (Wikipedia / Wikivoyage) and map tiles (OpenStreetMap)
             'https://upload.wikimedia.org',
             'https://tile.openstreetmap.org',
+            // Profile photos of people who joined with Google
+            'https://lh3.googleusercontent.com',
           ],
           fontSrc: ["'self'", 'data:'],
           connectSrc: ["'self'"],

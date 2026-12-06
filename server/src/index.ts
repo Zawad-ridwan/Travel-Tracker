@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { connectDatabase, disconnectDatabase } from './db/connect';
+import { warmFeedImages } from './services/feed';
 
 async function main() {
   await connectDatabase(env.MONGODB_URI);
@@ -10,6 +11,9 @@ async function main() {
     console.log(`API running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
     if (!env.emailEnabled) console.log('Email: not configured, links are printed here instead');
     if (!env.uploadsEnabled) console.log('Photo uploads: not configured (optional)');
+    if (!env.googleEnabled) console.log('Continue with Google: not configured (optional)');
+    // Explore photos, fetched in the background
+    void warmFeedImages();
   });
 
   // Close cleanly when the process is stopped (Ctrl+C or the host shutting down)

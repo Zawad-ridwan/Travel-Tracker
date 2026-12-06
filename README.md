@@ -103,6 +103,9 @@ Every request that changes data must send the header `X-TT-Client` (the React ap
 | POST | `/api/auth/resend-verification` | logged in | Send a new confirmation email |
 | POST | `/api/auth/forgot-password` | anyone | Email a reset link |
 | POST | `/api/auth/reset-password` | anyone | Set a new password with the emailed token |
+| GET | `/api/auth/providers` | anyone | Which ways to log in are switched on (`{ google }`) |
+| GET | `/api/auth/google` | visitors | Start "Continue with Google" (`?next=/page` to return there) |
+| GET | `/api/auth/google/callback` | Google | Finish it: create, link or log in to the account |
 | PATCH | `/api/users/me` | logged in | Update profile |
 | POST | `/api/users/me/onboarding` | logged in | Save the welcome-quiz answers |
 | POST / DELETE | `/api/users/me/avatar` | logged in | Upload or remove a profile photo |
@@ -187,7 +190,7 @@ All free, and none of them need an account (except the optional routing key):
 | City search, time zones | [Open-Meteo Geocoding](https://open-meteo.com) (GeoNames) | CC BY 4.0 |
 | Weather | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 |
 | Guides and sights | [Wikivoyage](https://en.wikivoyage.org) and [Wikipedia](https://en.wikipedia.org) | CC BY-SA 4.0 |
-| Local places, nearby essentials | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API | ODbL |
+| Local places, nearby essentials | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API (private.coffee, overpass-api.de and VK Maps servers, tried in turn) | ODbL |
 | Map pictures | [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) | Free, no key, with attribution (light use) |
 | Country shapes | Natural Earth via [world-atlas](https://github.com/topojson/world-atlas) | Public domain |
 | Routes (optional) | [OpenRouteService](https://openrouteservice.org) | Free key, 2,000 a day |
@@ -204,6 +207,10 @@ credits next to the data, as their licences require.
   token and a 30-day refresh token (stored in the database only as a hash).
 - When the access token expires, the app quietly calls `/api/auth/refresh` and retries.
 - Logging out, resetting a password or changing it ends sessions on the server.
+- **Continue with Google** (optional, SETUP.md step 6) uses Google's sign-in page. The server
+  swaps Google's one-time code for the person's verified email directly with Google, then logs
+  them in with the same cookies. A Google account with the same email as an existing account
+  is linked to it. People who joined with Google can add a password in Settings.
 
 ## Deploying
 

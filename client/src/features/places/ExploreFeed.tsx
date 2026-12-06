@@ -55,7 +55,7 @@ export function ExploreFeed() {
                       <div className="size-full bg-linear-to-br from-[#155e63] via-[#1f7a73] to-[#e0763f]" />
                     )}
                     <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/10 to-transparent" />
-                    <Badge className="absolute left-4 top-4 bg-white/90 text-ink">{d.reason}</Badge>
+                    <Badge className="absolute left-4 top-4 bg-white/90 text-on-light">{d.reason}</Badge>
                     <div className="absolute inset-x-0 bottom-0 p-5 text-white">
                       <p className="text-sm font-semibold opacity-90">
                         {countryFlag(d.countryCode)} {countryName(d.countryCode) ?? d.region}

@@ -99,7 +99,41 @@ times, plus a button that opens the route in Google Maps. With it, routes follow
 
 Everything else on the map (guides, weather, local places, nearby essentials) needs no account.
 
-## Step 6 — Run it
+## Step 6 — Google sign-in ("Continue with Google") — optional
+
+Without it, the Google button is hidden and people sign up with their email as before. Free.
+
+1. Open <https://console.cloud.google.com>, sign in, and create a project (top bar → **New project**,
+   name it `Travel Tracker`).
+2. Search for **Google Auth Platform** and open it. Click **Get started**:
+   - App name `Travel Tracker`, your email as support email.
+   - Audience: **External**.
+   - Contact email: yours. Agree and **Create**.
+3. Go to **Clients → Create client**:
+   - Application type: **Web application**, name `Travel Tracker web`.
+   - **Authorized JavaScript origins**: `http://localhost:5173`
+   - **Authorized redirect URIs**: `http://localhost:5173/api/auth/google/callback`
+   - Click **Create**. Copy the **Client ID** and **Client secret** straight away (the secret is
+     only shown once; you can add a new one later if you lose it).
+4. In `server/.env`:
+
+   ```
+   GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=GOCSPX-...
+   ```
+
+5. While the app is in **Testing** (Audience page), only the Google accounts you add under
+   **Test users** can sign in. When you go live, click **Publish app**. The app only asks for name,
+   email and photo, so Google doesn't need to review it.
+6. For the live site, add its addresses to the same client too:
+   `https://YOUR-SERVICE.onrender.com` as an origin and
+   `https://YOUR-SERVICE.onrender.com/api/auth/google/callback` as a redirect URI.
+
+The redirect address is always `APP_URL` + `/api/auth/google/callback`, so `APP_URL` in `.env`
+must match the address you open the site with. If Google says `redirect_uri_mismatch`, the two
+don't match exactly.
+
+## Step 7 — Run it
 
 ```bash
 npm install
@@ -109,7 +143,7 @@ npm run dev
 You should see `MongoDB connected` and `API running on http://localhost:4000`.
 Open <http://localhost:5173>, sign up, and finish the welcome quiz.
 
-## Step 7 — Make yourself an admin
+## Step 8 — Make yourself an admin
 
 After signing up on the website:
 
@@ -130,6 +164,10 @@ This uses the database in `server/.env`, so it also works for the live site's da
 | Tests are slow the first time | They download a small MongoDB for testing (~100 MB) once. |
 | Sign-up works but no email arrives | Without Brevo, look in the terminal for the link. With Brevo, check spam and that the sender is confirmed. |
 | "… is not answering right now" on a guide, the weather or the map | One of the free data services (Wikipedia, Open-Meteo, OpenStreetMap's Overpass) is busy or blocked by your network. Wait a minute and try again. |
+| `The map data service answered 504` in the terminal | That Overpass server is overloaded. The app moves on to the next free server by itself; if all of them are busy, "Near me" and Local experiences say so. Try again in a minute. |
+| Google says `redirect_uri_mismatch` | The redirect URI in Google Cloud must be exactly `APP_URL` + `/api/auth/google/callback` (step 6). |
+| Google says "Access blocked: app has not completed verification" | The app is still in Testing: add your Google account under **Test users**, or **Publish app** (step 6). |
+| "This account uses Google" when logging in | That account was made with Google. Use **Continue with Google**, or **Forgot password** to add a password. |
 | Check-in can't find where you are | The browser needs permission to use your location (and HTTPS once the site is online). You can also search for the city instead. |
 | The map is grey | Map pictures come from OpenStreetMap (tile.openstreetmap.org). Check your internet connection or ad blocker, then refresh. |
 | "Exchange rates are unavailable" | The server could not reach open.er-api.com or api.frankfurter.dev (a firewall or no internet). Expenses in the trip's own currency still work. |

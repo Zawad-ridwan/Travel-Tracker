@@ -1,18 +1,21 @@
 import { Router } from 'express';
 import { Types } from 'mongoose';
 import {
+  API_PREFIX,
   forgotPasswordSchema,
   loginSchema,
   resetPasswordSchema,
   signupSchema,
   verifyEmailSchema,
   XP_REWARDS,
+  type AuthProvidersResponse,
   type MessageResponse,
   type UserResponse,
 } from '@tt/shared';
+import { env } from '../config/env';
 import { clearAuthCookies, REFRESH_COOKIE, setAuthCookies } from '../lib/cookies';
 import { toPublicUser } from '../lib/serialize';
-import { hashToken, REFRESH_TOKEN_TTL_MS, signAccessToken } from '../lib/tokens';
+import { hashToken, randomToken, REFRESH_TOKEN_TTL_MS, signAccessToken } from '../lib/tokens';
 import { parse } from '../lib/validate';
 import { requireAuth } from '../middleware/auth';
 import { HttpError } from '../middleware/errors';
@@ -29,6 +32,7 @@ import {
   sendVerificationEmail,
   startSession,
 } from '../services/auth';
+import { exchangeGoogleCode, googleAuthUrl, type GoogleProfile } from '../services/google';
 
 export const authRouter = Router();
 
@@ -64,6 +68,14 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
   if (!user) {
     await fakePasswordCheck();
     throw new HttpError(401, 'Email or password is incorrect', 'INVALID_CREDENTIALS');
+  }
+  if (!user.passwordHash) {
+    await fakePasswordCheck();
+    throw new HttpError(
+      401,
+      'This account uses Google. Choose "Continue with Google", or use "Forgot password" to add a password.',
+      'GOOGLE_ACCOUNT',
+    );
   }
   if (!(await checkPassword(password, user.passwordHash))) {
     throw new HttpError(401, 'Email or password is incorrect', 'INVALID_CREDENTIALS');
@@ -206,6 +218,7 @@ authRouter.post('/reset-password', async (req, res) => {
   if (!user) throw new HttpError(400, 'This account no longer exists', 'INVALID_TOKEN');
 
   user.passwordHash = await hashPassword(password);
+  user.passwordSet = true;
   user.emailVerified = true; // they just proved they own the inbox
   await user.save();
 
@@ -215,4 +228,106 @@ authRouter.post('/reset-password', async (req, res) => {
 
   const body: MessageResponse = { message: 'Password changed. You can log in now.' };
   res.json(body);
+});
+
+/* ---------------- Continue with Google ---------------- */
+
+/** GET /api/auth/providers — which ways to log in are switched on (the Google button hides without keys). */
+authRouter.get('/providers', (_req, res) => {
+  const body: AuthProvidersResponse = { google: env.googleEnabled };
+  res.json(body);
+});
+
+/** Remembers, for 10 minutes, that this browser started a Google login (stops forged callbacks). */
+const GOOGLE_STATE_COOKIE = 'tt_gs';
+const googleCookie = {
+  httpOnly: true,
+  secure: env.isProduction,
+  sameSite: 'lax' as const,
+  path: `${API_PREFIX}/auth/google`,
+};
+
+/** Only pages on this site, e.g. "/trips" (never "//evil.com" or a full address). */
+function safeNext(next: unknown) {
+  return typeof next === 'string' && /^\/(?![/\\])[\w\-./?=&%]*$/.test(next) ? next : '/';
+}
+
+const appLink = (path: string) => `${env.APP_URL.replace(/\/$/, '')}${path}`;
+
+/** GET /api/auth/google?next=/trips — sends the browser to Google's account picker. */
+authRouter.get('/google', loginLimiter, (req, res) => {
+  if (!env.googleEnabled) {
+    return res.redirect(appLink('/login?google=off'));
+  }
+  const state = randomToken();
+  res.cookie(GOOGLE_STATE_COOKIE, JSON.stringify({ state, next: safeNext(req.query.next) }), {
+    ...googleCookie,
+    maxAge: 10 * 60_000,
+  });
+  res.redirect(googleAuthUrl(state));
+});
+
+/** Finds the account for this Google profile: linked before, same email, or a new one. */
+async function accountFor(profile: GoogleProfile) {
+  const linked = await User.findOne({ googleId: profile.googleId });
+  if (linked) return { user: linked, created: false };
+
+  // Google has confirmed this email, so it is safe to link it to the existing account
+  const sameEmail = await User.findOne({ email: profile.email });
+  if (sameEmail) {
+    sameEmail.googleId = profile.googleId;
+    if (!sameEmail.emailVerified) {
+      sameEmail.emailVerified = true;
+      sameEmail.xp += XP_REWARDS.verifyEmail;
+    }
+    if (!sameEmail.avatarUrl && profile.picture) sameEmail.avatarUrl = profile.picture;
+    return { user: sameEmail, created: false };
+  }
+
+  const user = new User({
+    name: profile.name,
+    email: profile.email,
+    googleId: profile.googleId,
+    passwordHash: null,
+    passwordSet: false,
+    emailVerified: true,
+    avatarUrl: profile.picture,
+    xp: XP_REWARDS.verifyEmail,
+  });
+  return { user, created: true };
+}
+
+/** GET /api/auth/google/callback — Google sends the person back here with a one-time code. */
+authRouter.get('/google/callback', async (req, res) => {
+  const fail = (reason: string) => res.redirect(appLink(`/login?google=${reason}`));
+
+  let saved: { state?: string; next?: string } = {};
+  try {
+    saved = JSON.parse(String(req.cookies?.[GOOGLE_STATE_COOKIE] ?? '{}')) as typeof saved;
+  } catch {
+    // Treated as a missing state below
+  }
+  res.clearCookie(GOOGLE_STATE_COOKIE, googleCookie);
+
+  if (!env.googleEnabled) return fail('off');
+  if (req.query.error) return fail('cancelled'); // e.g. they closed the account picker
+  const code = typeof req.query.code === 'string' ? req.query.code : '';
+  if (!code || !saved.state || req.query.state !== saved.state) return fail('expired');
+
+  let profile: GoogleProfile;
+  try {
+    profile = await exchangeGoogleCode(code);
+  } catch (err) {
+    if (!env.isTest) console.error('Google sign-in failed:', err instanceof Error ? err.message : err);
+    return fail('failed');
+  }
+  if (!profile.emailVerified) return fail('unverified');
+
+  const { user, created } = await accountFor(profile);
+  user.lastLoginAt = new Date();
+  await user.save();
+  await startSession(req, res, user);
+
+  // New travellers go through onboarding; everyone else back to where they were
+  res.redirect(appLink(created ? '/onboarding' : safeNext(saved.next)));
 });

@@ -8,6 +8,7 @@ import {
   type OsmPlace,
 } from '@tt/shared';
 import { DAY, MINUTE, TtlCache } from '../lib/cache';
+import { env } from '../config/env';
 import { fetchJson, unavailable } from '../lib/fetchJson';
 
 /**
@@ -15,8 +16,38 @@ import { fetchJson, unavailable } from '../lib/fetchJson';
  * Overpass is shared by everyone, so answers are cached and queries kept small.
  */
 
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const SERVICE = 'The map data service';
+
+/**
+ * Public Overpass servers, tried in turn. The main one (overpass-api.de) is often overloaded
+ * and answers 504, so the app starts with whichever server answered last time and moves on
+ * to the next when one fails. OVERPASS_URLS in server/.env replaces the list.
+ */
+export const OVERPASS_ENDPOINTS = env.OVERPASS_URLS
+  ? env.OVERPASS_URLS.split(',').map((u) => u.trim()).filter(Boolean)
+  : [
+      'https://overpass.private.coffee/api/interpreter',
+      'https://overpass-api.de/api/interpreter',
+      'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+    ];
+
+/** A server that just failed is skipped for a little while. */
+const COOL_DOWN = 2 * MINUTE;
+const failedAt = new Map<string, number>();
+let preferred = 0;
+
+/** The order to try servers in: last good one first, servers that just failed last. */
+export function endpointOrder(now = Date.now()) {
+  const list = OVERPASS_ENDPOINTS.map((_, i) => OVERPASS_ENDPOINTS[(preferred + i) % OVERPASS_ENDPOINTS.length]!);
+  const resting = (url: string) => now - (failedAt.get(url) ?? 0) < COOL_DOWN;
+  return [...list.filter((u) => !resting(u)), ...list.filter(resting)];
+}
+
+/** Forgets which servers failed (used between tests). */
+export function resetOverpassServers() {
+  failedAt.clear();
+  preferred = 0;
+}
 
 const elementSchema = z.object({
   type: z.enum(['node', 'way', 'relation']),
@@ -30,21 +61,32 @@ type Element = z.infer<typeof elementSchema>;
 
 const responseSchema = z.object({ elements: z.array(z.unknown()) });
 
-async function runQuery(query: string): Promise<Element[]> {
-  const json = responseSchema.safeParse(
-    await fetchJson(OVERPASS, {
-      service: SERVICE,
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: `data=${encodeURIComponent(query)}`,
-      timeoutMs: 25_000,
-    }),
-  );
-  if (!json.success) throw unavailable(SERVICE);
-  return json.data.elements.flatMap((e) => {
-    const parsed = elementSchema.safeParse(e);
-    return parsed.success ? [parsed.data] : [];
-  });
+/** Runs a query on the first server that answers. `timeoutMs` is per server. */
+async function runQuery(query: string, timeoutMs: number): Promise<Element[]> {
+  for (const url of endpointOrder()) {
+    try {
+      const json = responseSchema.safeParse(
+        await fetchJson(url, {
+          service: SERVICE,
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: `data=${encodeURIComponent(query)}`,
+          timeoutMs,
+        }),
+      );
+      // A busy server can answer 200 with an error message instead of data
+      if (!json.success) throw unavailable(SERVICE);
+      failedAt.delete(url);
+      preferred = OVERPASS_ENDPOINTS.indexOf(url);
+      return json.data.elements.flatMap((e) => {
+        const parsed = elementSchema.safeParse(e);
+        return parsed.success ? [parsed.data] : [];
+      });
+    } catch {
+      failedAt.set(url, Date.now());
+    }
+  }
+  throw unavailable(SERVICE);
 }
 
 /** What a tag combination is called in the app. */
@@ -148,7 +190,7 @@ export function nearby(lat: number, lng: number, category: NearbyCategory): Prom
   const lo = Number(lng.toFixed(3));
   return nearbyCache.getOrLoad(`${category}:${la},${lo}`, 10 * MINUTE, async () => {
     const parts = NEARBY_SELECTORS[category].map((sel) => `nwr${sel}(around:1200,${la},${lo});`).join('');
-    const elements = await runQuery(`[out:json][timeout:20];(${parts});out tags center 120;`);
+    const elements = await runQuery(`[out:json][timeout:12];(${parts});out tags center 120;`, 13_000);
     return dedupe(elements.flatMap((e) => toPlace(e, { lat: la, lng: lo }) ?? []))
       .sort((a, b) => a.distance - b.distance)
       .slice(0, 40);
@@ -181,19 +223,20 @@ export function experiences(lat: number, lng: number): Promise<ExperiencesRespon
   return experiencesCache.getOrLoad(`${la},${lo}`, DAY, async () => {
     const near = (r: number, sel: string) => `nwr${sel}["name"](around:${r},${la},${lo});`;
     const query =
-      '[out:json][timeout:25];(' +
-      near(1500, '["amenity"~"^(restaurant|cafe|food_court|ice_cream)$"]') +
-      near(2500, '["amenity"~"^(bar|pub|nightclub)$"]') +
-      near(5000, '["amenity"="marketplace"]') +
-      near(5000, '["shop"~"^(mall|department_store)$"]') +
-      near(5000, '["tourism"~"^(museum|gallery|viewpoint|zoo|theme_park|attraction)$"]') +
-      near(5000, '["historic"~"^(castle|fort|monument|ruins)$"]') +
-      near(5000, '["amenity"="place_of_worship"]["wikidata"]') +
-      near(5000, '["leisure"~"^(park|garden|nature_reserve)$"]["wikidata"]') +
-      near(8000, '["natural"="beach"]') +
-      ');out tags center 600;';
+      // Kept small so busy servers can answer: a few km round the centre, named places only
+      '[out:json][timeout:20];(' +
+      near(1200, '["amenity"~"^(restaurant|cafe|food_court|ice_cream)$"]') +
+      near(2000, '["amenity"~"^(bar|pub|nightclub)$"]') +
+      near(4000, '["amenity"="marketplace"]') +
+      near(4000, '["shop"~"^(mall|department_store)$"]') +
+      near(4000, '["tourism"~"^(museum|gallery|viewpoint|zoo|theme_park|attraction)$"]') +
+      near(4000, '["historic"~"^(castle|fort|monument|ruins)$"]') +
+      near(4000, '["amenity"="place_of_worship"]["wikidata"]') +
+      near(4000, '["leisure"~"^(park|garden|nature_reserve)$"]["wikidata"]') +
+      near(6000, '["natural"="beach"]') +
+      ');out tags center 400;';
 
-    const elements = await runQuery(query);
+    const elements = await runQuery(query, 22_000);
     const from = { lat: la, lng: lo };
     const buckets = new Map<ExperienceGroup, OsmPlace[]>();
     for (const e of elements) {

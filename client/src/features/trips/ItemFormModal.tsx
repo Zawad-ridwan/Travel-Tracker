@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import { formatDay } from '@/lib/format';
 import { showServerErrors } from '@/lib/forms';
 import { KIND_META } from './kinds';
+import { TimeRangePicker } from './TimeRangePicker';
 import { useTripAction } from './useTrips';
 
 const itemFormSchema = z
@@ -90,6 +91,9 @@ export function ItemFormModal({ trip, state, onClose }: ItemFormModalProps) {
     handleSubmit,
     setError,
     reset,
+    watch,
+    setValue,
+    clearErrors,
     formState: { errors },
   } = useForm<ItemForm>({
     resolver: zodResolver(itemFormSchema),
@@ -133,6 +137,7 @@ export function ItemFormModal({ trip, state, onClose }: ItemFormModalProps) {
   };
 
   const days = tripDates(trip.startDate, trip.endDate);
+  const [time, endTime] = watch(['time', 'endTime']);
 
   return (
     <Modal
@@ -159,18 +164,25 @@ export function ItemFormModal({ trip, state, onClose }: ItemFormModalProps) {
           )}
         />
 
-        <div className="grid gap-4 sm:grid-cols-[1fr_8rem_8rem]">
-          <Select label="Day" error={errors.date?.message} {...register('date')}>
-            <option value="">💡 Ideas (no day yet)</option>
-            {days.map((date, i) => (
-              <option key={date} value={date}>
-                Day {i + 1} · {formatDay(date)}
-              </option>
-            ))}
-          </Select>
-          <Input label="From" type="time" error={errors.time?.message} {...register('time')} />
-          <Input label="To" type="time" error={errors.endTime?.message} {...register('endTime')} />
-        </div>
+        <Select label="Day" error={errors.date?.message} {...register('date')}>
+          <option value="">💡 Ideas (no day yet)</option>
+          {days.map((date, i) => (
+            <option key={date} value={date}>
+              Day {i + 1} · {formatDay(date)}
+            </option>
+          ))}
+        </Select>
+
+        <TimeRangePicker
+          time={time}
+          endTime={endTime}
+          errors={{ time: errors.time?.message, endTime: errors.endTime?.message }}
+          onChange={(next) => {
+            setValue('time', next.time, { shouldDirty: true });
+            setValue('endTime', next.endTime, { shouldDirty: true });
+            clearErrors(['time', 'endTime']);
+          }}
+        />
 
         <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
           <Input

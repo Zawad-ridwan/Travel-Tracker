@@ -25,7 +25,7 @@ export function TripCard({ trip }: { trip: TripSummary }) {
             <span
               className={cn(
                 'rounded-full bg-white/20 px-3 py-1 text-xs font-bold backdrop-blur-sm',
-                phase === 'ongoing' && 'bg-white text-ink',
+                phase === 'ongoing' && 'bg-white text-on-light',
               )}
             >
               {tripCountdown(trip.startDate, trip.endDate)}

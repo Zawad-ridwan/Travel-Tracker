@@ -35,6 +35,8 @@ export const TEST_USER: PublicUser = {
   visitedCountries: [],
   wishlistCountries: [],
   hideExactLocations: false,
+  hasPassword: true,
+  googleLinked: false,
   xp: 150,
   level: 2,
   createdAt: '2026-10-01T00:00:00.000Z',

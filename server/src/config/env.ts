@@ -46,6 +46,13 @@ const envSchema = z.object({
    *  shows straight-line distances and links to Google Maps for directions. */
   ORS_API_KEY: optional,
 
+  /** Overpass servers for nearby places, comma-separated. Optional: three public servers are built in. */
+  OVERPASS_URLS: optional,
+
+  /** "Continue with Google". Optional: the button is hidden without them. See SETUP.md, step 6. */
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
+
   /** "true" on the host: the API also serves the built React app (one service, one address). */
   SERVE_CLIENT: z
     .enum(['true', 'false'])
@@ -73,6 +80,7 @@ export const env = {
   isTest: data.NODE_ENV === 'test',
   emailEnabled: Boolean(data.BREVO_API_KEY && data.EMAIL_FROM_ADDRESS),
   routingEnabled: Boolean(data.ORS_API_KEY),
+  googleEnabled: Boolean(data.GOOGLE_CLIENT_ID && data.GOOGLE_CLIENT_SECRET),
   uploadsEnabled: Boolean(
     data.CLOUDINARY_CLOUD_NAME && data.CLOUDINARY_API_KEY && data.CLOUDINARY_API_SECRET,
   ),

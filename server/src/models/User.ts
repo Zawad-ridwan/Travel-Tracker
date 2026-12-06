@@ -4,8 +4,15 @@ import { TRAVEL_STYLE_IDS, USER_ROLES, type TravelStyle, type UserRole } from '@
 export interface IUser {
   name: string;
   email: string;
-  /** bcrypt hash. Never sent to the client; not loaded unless asked for with .select('+passwordHash'). */
-  passwordHash: string;
+  /**
+   * bcrypt hash. Never sent to the client; not loaded unless asked for with .select('+passwordHash').
+   * Null for people who joined with Google and have not set a password.
+   */
+  passwordHash: string | null;
+  /** False for Google-only accounts (readable without loading the hash). */
+  passwordSet: boolean;
+  /** The Google account linked for "Continue with Google". */
+  googleId?: string;
   role: UserRole;
   emailVerified: boolean;
   avatarUrl: string | null;
@@ -38,7 +45,9 @@ const userSchema = new Schema<IUser>(
   {
     name: { type: String, required: true, trim: true, maxlength: 60 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    passwordHash: { type: String, required: true, select: false },
+    passwordHash: { type: String, default: null, select: false },
+    passwordSet: { type: Boolean, default: true },
+    googleId: { type: String },
     role: { type: String, enum: USER_ROLES, default: 'user' },
     emailVerified: { type: Boolean, default: false },
     avatarUrl: { type: String, default: null },
@@ -65,5 +74,7 @@ const userSchema = new Schema<IUser>(
 );
 
 userSchema.index({ createdAt: -1 });
+// One app account per Google account (accounts without Google are left out of the index)
+userSchema.index({ googleId: 1 }, { unique: true, partialFilterExpression: { googleId: { $type: 'string' } } });
 
 export const User = model<IUser>('User', userSchema);
