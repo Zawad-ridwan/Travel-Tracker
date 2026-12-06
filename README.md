@@ -188,7 +188,7 @@ All free, and none of them need an account (except the optional routing key):
 | Weather | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 |
 | Guides and sights | [Wikivoyage](https://en.wikivoyage.org) and [Wikipedia](https://en.wikipedia.org) | CC BY-SA 4.0 |
 | Local places, nearby essentials | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API | ODbL |
-| Map pictures | [CARTO basemaps](https://carto.com/attributions) | Free with attribution (non-commercial) |
+| Map pictures | [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) | Free, no key, with attribution (light use) |
 | Country shapes | Natural Earth via [world-atlas](https://github.com/topojson/world-atlas) | Public domain |
 | Routes (optional) | [OpenRouteService](https://openrouteservice.org) | Free key, 2,000 a day |
 | Place names for check-ins | [Nominatim](https://nominatim.org) (OpenStreetMap) | ODbL; at most 1 request a second |

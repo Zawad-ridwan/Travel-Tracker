@@ -1,18 +1,19 @@
-import type { Theme } from '@/lib/theme';
-
 /**
- * Map tiles from CARTO (free for non-commercial use, with attribution), drawn from
- * OpenStreetMap data. A light and a dark style to match the app's theme.
+ * Map pictures (tiles) from OpenStreetMap's own servers: free, no account and no key,
+ * as long as the credit below stays on the map and use stays light
+ * (https://operations.osmfoundation.org/policies/tiles/).
+ *
+ * There is one style. In dark mode the CSS turns it dark (see .tt-tiles in index.css).
  */
-export function tileLayer(theme: Theme) {
-  return {
-    url:
-      theme === 'dark'
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    subdomains: 'abcd',
-    maxZoom: 19,
-  };
-}
+export const TILE_LAYER = {
+  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  maxZoom: 19,
+  className: 'tt-tiles',
+} as const;
+
+/** The world, slightly wider than one copy, so the map cannot be dragged into empty grey space. */
+export const WORLD_BOUNDS: [[number, number], [number, number]] = [
+  [-85, -240],
+  [85, 240],
+];

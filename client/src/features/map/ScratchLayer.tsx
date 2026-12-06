@@ -5,6 +5,7 @@ import type { Layer, LeafletMouseEvent } from 'leaflet';
 import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import { NUMERIC_TO_ALPHA2 } from './countryIds';
+import { flatWorldShapes } from './worldShapes';
 
 export interface CountryPick {
   code: string;
@@ -24,7 +25,7 @@ let shapesPromise: Promise<FeatureCollection> | null = null;
 function loadShapes() {
   shapesPromise ??= import('world-atlas/countries-110m.json').then((mod) => {
     const topo = (mod.default ?? mod) as unknown as Topology;
-    return feature(topo, topo.objects.countries as GeometryCollection) as FeatureCollection;
+    return flatWorldShapes(feature(topo, topo.objects.countries as GeometryCollection) as FeatureCollection);
   });
   return shapesPromise;
 }

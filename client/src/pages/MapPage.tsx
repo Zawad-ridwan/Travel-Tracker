@@ -219,22 +219,29 @@ export default function MapPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Map layers">
-            {LAYERS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={shown.has(id)}
-                onClick={() => toggle(id)}
-                className={cn(
-                  'h-9 rounded-full border px-3.5 text-sm font-semibold transition-colors',
-                  shown.has(id) ? 'border-ink bg-ink text-bg' : 'border-line bg-surface text-muted hover:text-ink',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-            <Button size="sm" variant="secondary" className="ml-auto" loading={locating} onClick={locate}>
+          {/* Layer chips scroll sideways on small screens, so "Near me" always stays on the same row */}
+          <div className="flex items-center gap-2">
+            <div
+              className="-my-1 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 [scrollbar-width:none]"
+              role="group"
+              aria-label="Map layers"
+            >
+              {LAYERS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={shown.has(id)}
+                  onClick={() => toggle(id)}
+                  className={cn(
+                    'h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold transition-colors',
+                    shown.has(id) ? 'border-ink bg-ink text-bg' : 'border-line bg-surface text-muted hover:text-ink',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Button size="sm" variant="secondary" className="shrink-0" loading={locating} onClick={locate}>
               {!locating && <LocateFixed />} Near me
             </Button>
           </div>
