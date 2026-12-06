@@ -300,6 +300,12 @@
   color: var(--primary);
 }
 
+/* OpenStreetMap has one (light) style; in dark mode it is turned dark here.
+   Inverting and turning the hues back keeps water blue and parks green. */
+.dark .tt-tiles {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6);
+}
+
 .dark .leaflet-control-zoom a,
 .dark .leaflet-control-attribution {
   background: var(--surface);

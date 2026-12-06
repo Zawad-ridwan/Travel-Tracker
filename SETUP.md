@@ -131,5 +131,5 @@ This uses the database in `server/.env`, so it also works for the live site's da
 | Sign-up works but no email arrives | Without Brevo, look in the terminal for the link. With Brevo, check spam and that the sender is confirmed. |
 | "… is not answering right now" on a guide, the weather or the map | One of the free data services (Wikipedia, Open-Meteo, OpenStreetMap's Overpass) is busy or blocked by your network. Wait a minute and try again. |
 | Check-in can't find where you are | The browser needs permission to use your location (and HTTPS once the site is online). You can also search for the city instead. |
-| The map is grey | Map pictures come from CARTO. Check your internet connection or ad blocker. |
+| The map is grey | Map pictures come from OpenStreetMap (tile.openstreetmap.org). Check your internet connection or ad blocker, then refresh. |
 | "Exchange rates are unavailable" | The server could not reach open.er-api.com or api.frankfurter.dev (a firewall or no internet). Expenses in the trip's own currency still work. |

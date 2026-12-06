@@ -231,11 +231,14 @@ export function ItineraryBoard({ trip }: { trip: Trip }) {
       </DndContext>
 
       <ItemFormModal trip={trip} state={editor} onClose={() => setEditor(null)} />
-      <RouteModal
-        title={routeDay ? `Day ${dayNumber.get(routeDay) ?? ''} · ${formatDay(routeDay)}` : null}
-        stops={routeDay ? locatedStops(board.columns[routeDay] ?? [], itemsById) : []}
-        onClose={() => setRouteDay(null)}
-      />
+      {/* Only mounted while open, so a closed route never does any work */}
+      {routeDay && (
+        <RouteModal
+          title={`Day ${dayNumber.get(routeDay) ?? ''} · ${formatDay(routeDay)}`}
+          stops={locatedStops(board.columns[routeDay] ?? [], itemsById)}
+          onClose={() => setRouteDay(null)}
+        />
+      )}
     </>
   );
 }

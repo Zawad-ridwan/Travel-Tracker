@@ -2,10 +2,9 @@ import { useEffect, type ReactNode } from 'react';
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/cn';
 import { pinIcon, youAreHereIcon, type PinTone } from './pins';
-import { tileLayer } from './tiles';
+import { TILE_LAYER, WORLD_BOUNDS } from './tiles';
 
 export interface MapMarker {
   id: string;
@@ -65,8 +64,6 @@ export default function MapView({
   className,
   children,
 }: MapViewProps) {
-  const { theme } = useTheme();
-  const tiles = tileLayer(theme);
   const points: [number, number][] = [
     ...markers.map((m) => [m.lat, m.lng] as [number, number]),
     ...(line ?? []),
@@ -76,8 +73,23 @@ export default function MapView({
 
   return (
     <div className={cn('relative isolate overflow-hidden rounded-3xl border border-line', className)}>
-      <MapContainer center={center} zoom={zoom} scrollWheelZoom className="size-full" worldCopyJump>
-        <TileLayer key={theme} url={tiles.url} attribution={tiles.attribution} subdomains={tiles.subdomains} maxZoom={tiles.maxZoom} />
+      <MapContainer
+        center={center}
+        zoom={zoom}
+        scrollWheelZoom
+        className="size-full"
+        worldCopyJump
+        // Zoomed out no further than one world, and kept from drifting off the top or bottom
+        minZoom={2}
+        maxBounds={WORLD_BOUNDS}
+        maxBoundsViscosity={1}
+      >
+        <TileLayer
+          url={TILE_LAYER.url}
+          attribution={TILE_LAYER.attribution}
+          maxZoom={TILE_LAYER.maxZoom}
+          className={TILE_LAYER.className}
+        />
         {children}
         {line && line.length > 1 && (
           <Polyline

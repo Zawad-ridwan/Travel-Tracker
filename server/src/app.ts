@@ -48,9 +48,9 @@ export function createApp() {
             'blob:',
             'https://images.unsplash.com',
             'https://res.cloudinary.com',
-            // Guide photos (Wikipedia / Wikivoyage) and map tiles (CARTO, from OpenStreetMap data)
+            // Guide photos (Wikipedia / Wikivoyage) and map tiles (OpenStreetMap)
             'https://upload.wikimedia.org',
-            'https://*.basemaps.cartocdn.com',
+            'https://tile.openstreetmap.org',
           ],
           fontSrc: ["'self'", 'data:'],
           connectSrc: ["'self'"],
