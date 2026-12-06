@@ -44,17 +44,12 @@ const KYOTO: DestinationResponse = {
   ],
 };
 
-const EXPERIENCES = {
-  groups: [
-    {
-      id: 'food',
-      label: 'Food & drink',
-      places: [
-        { id: 'n1', name: 'Tea House', type: 'Café', lat: 35.01, lng: 135.76, distance: 250, address: '', cuisine: 'tea', openingHours: '', website: '' },
-      ],
-    },
-    { id: 'culture', label: 'Culture', places: [] },
-  ],
+const TEA_HOUSE = { id: 'n1', name: 'Tea House', type: 'Café', lat: 35.01, lng: 135.76, distance: 250, address: '', cuisine: 'tea', openingHours: '', website: '' };
+
+/** Each tab asks for its own group (?group=food). */
+const EXPERIENCES = (url: string) => {
+  const group = new URL(url, 'http://x').searchParams.get('group');
+  return { body: { group, places: group === 'food' ? [TEA_HOUSE] : [] } };
 };
 
 describe('destination page', () => {
@@ -71,7 +66,7 @@ describe('destination page', () => {
   });
 
   it('lists local experiences by group', async () => {
-    mockApi({ '/places/kyoto': { body: KYOTO }, '/places/kyoto/experiences': { body: EXPERIENCES } });
+    mockApi({ '/places/kyoto': { body: KYOTO }, '/places/kyoto/experiences': EXPERIENCES });
     renderAt('/places/kyoto?tab=local');
 
     expect(await screen.findByText('Tea House')).toBeInTheDocument();

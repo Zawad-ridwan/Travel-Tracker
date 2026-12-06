@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { CountryStatus, NearbyCategory, SavePlaceInput, SavedPlace } from '@tt/shared';
+import type { CountryStatus, ExperienceGroup, NearbyCategory, SavePlaceInput, SavedPlace } from '@tt/shared';
 import { useAuth, useSetUser } from '@/features/auth/useAuth';
 import { api } from '@/lib/api';
 
@@ -34,12 +34,14 @@ export function useDestination(id: string) {
   });
 }
 
-export function useExperiences(id: string, enabled = true) {
+/** One kind of local experience; each tab loads only when it is opened. */
+export function useExperiences(id: string, group: ExperienceGroup) {
   return useQuery({
-    queryKey: ['places', 'experiences', id],
-    queryFn: () => api.places.experiences(id),
+    queryKey: ['places', 'experiences', id, group],
+    queryFn: () => api.places.experiences(id, group),
     staleTime: 60 * 60_000,
-    enabled,
+    // The server already tries several map servers; one more go is enough
+    retry: 1,
   });
 }
 

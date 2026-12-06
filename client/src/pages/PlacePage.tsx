@@ -12,7 +12,7 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from 'lucide-react';
-import type { DestinationResponse, ExperienceGroup } from '@tt/shared';
+import { EXPERIENCE_GROUPS, type DestinationResponse, type ExperienceGroup } from '@tt/shared';
 import { Photo } from '@/components/Photo';
 import { Badge, Button, buttonVariants, Card, CardContent, EmptyState, Skeleton } from '@/components/ui';
 import { LazyMapView } from '@/features/map/lazy';
@@ -291,50 +291,55 @@ function GuideTab({ data, onAdd }: { data: DestinationResponse; onAdd: (d: PlanD
 }
 
 function LocalTab({ placeId, countryCode, onAdd }: { placeId: string; countryCode: string | null; onAdd: (d: PlanDraft) => void }) {
-  const { data, isPending, error, refetch, isFetching } = useExperiences(placeId);
   const [group, setGroup] = useState<ExperienceGroup>('food');
-
-  if (isPending) return <Skeleton className="h-64 w-full rounded-3xl" />;
-  if (error || !data) {
-    return (
-      <EmptyState
-        icon={<UtensilsCrossed />}
-        title="Local places are unavailable right now"
-        description={error?.message}
-        action={
-          <Button loading={isFetching} onClick={() => void refetch()}>
-            Try again
-          </Button>
-        }
-      />
-    );
-  }
-
-  const current = data.groups.find((g) => g.id === group) ?? data.groups[0];
+  const { data, isPending, error, refetch, isFetching } = useExperiences(placeId, group);
+  const label = EXPERIENCE_GROUPS.find((g) => g.id === group)?.label ?? '';
 
   return (
     <div className="flex flex-col gap-4">
       <div role="radiogroup" aria-label="Kind of place" className="flex flex-wrap gap-2">
-        {data.groups.map((g) => (
+        {EXPERIENCE_GROUPS.map((g) => (
           <button
             key={g.id}
             type="button"
             role="radio"
-            aria-checked={g.id === current?.id}
+            aria-checked={g.id === group}
             onClick={() => setGroup(g.id)}
             className={cn(
               'inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold',
-              g.id === current?.id ? 'border-primary bg-primary-soft text-primary' : 'border-line bg-surface text-muted hover:text-ink',
+              g.id === group ? 'border-primary bg-primary-soft text-primary' : 'border-line bg-surface text-muted hover:text-ink',
             )}
           >
-            {g.label} <span className="text-xs opacity-70">{g.places.length}</span>
+            {g.label}
           </button>
         ))}
       </div>
 
-      {current && current.places.length > 0 ? (
+      {isPending ? (
+        <div className="flex flex-col gap-3" aria-busy="true" aria-label={`Loading ${label.toLowerCase()}`}>
+          <p className="text-sm text-muted">Asking OpenStreetMap for {label.toLowerCase()} nearby…</p>
+          <ul className="grid gap-3 md:grid-cols-2">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i}>
+                <Skeleton className="h-24 w-full rounded-2xl" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : error || !data ? (
+        <EmptyState
+          icon={<UtensilsCrossed />}
+          title="The map data servers are busy"
+          description={`${error?.message ?? ''} The other tabs may still work.`.trim()}
+          action={
+            <Button loading={isFetching} onClick={() => void refetch()}>
+              Try again
+            </Button>
+          }
+        />
+      ) : data.places.length > 0 ? (
         <ul className="grid gap-3 md:grid-cols-2">
-          {current.places.map((p) => (
+          {data.places.map((p) => (
             <OsmPlaceRow key={p.id} place={p} onAdd={onAdd} countryCode={countryCode} />
           ))}
         </ul>

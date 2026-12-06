@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NEARBY_CATEGORY_IDS, ROUTE_PROFILE_IDS, SAVED_KINDS } from '../places';
+import { EXPERIENCE_GROUP_IDS, NEARBY_CATEGORY_IDS, ROUTE_PROFILE_IDS, SAVED_KINDS } from '../places';
 import { countryCodeSchema } from './profile';
 
 export const latSchema = z.number().min(-90).max(90);
@@ -19,6 +19,11 @@ export const placeSearchQuerySchema = z.object({
 /** GET /api/places/nearby?lat=&lng=&category= */
 export const nearbyQuerySchema = coordsQuerySchema.extend({
   category: z.enum(NEARBY_CATEGORY_IDS),
+});
+
+/** GET /api/places/:id/experiences?group=food */
+export const experiencesQuerySchema = z.object({
+  group: z.enum(EXPERIENCE_GROUP_IDS).default('food'),
 });
 
 /** POST /api/directions */

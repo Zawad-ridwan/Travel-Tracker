@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import {
   coordsQuerySchema,
+  experiencesQuerySchema,
   findDestination,
   nearbyQuerySchema,
   placeSearchQuerySchema,
   type DestinationResponse,
-  type ExperiencesResponse,
+  type ExperienceGroupResponse,
   type FeedResponse,
   type NearbyResponse,
   type PlaceSearchResponse,
@@ -80,9 +81,10 @@ placesRouter.get('/:id', async (req, res) => {
   res.set('Cache-Control', cacheFor(summary ? 60 : 5)).json(body);
 });
 
-/** GET /api/places/:id/experiences — food, culture, outdoors, nightlife and shopping nearby. */
+/** GET /api/places/:id/experiences?group=food — one kind of local place (food, culture, outdoors, nightlife, shopping). */
 placesRouter.get('/:id/experiences', async (req, res) => {
+  const { group } = parse(experiencesQuerySchema, req.query);
   const place = await getPlace(req.params.id);
-  const body: ExperiencesResponse = await experiences(place.lat, place.lng);
+  const body: ExperienceGroupResponse = { group, places: await experiences(place.lat, place.lng, group) };
   res.set('Cache-Control', cacheFor(60)).json(body);
 });
