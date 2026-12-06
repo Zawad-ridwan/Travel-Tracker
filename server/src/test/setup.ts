@@ -4,6 +4,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { clearAllCaches } from '../lib/cache';
 import { setRatesForTests } from '../lib/currency';
 import { testOutbox } from '../lib/email';
+import { resetNominatimQueue } from '../lib/nominatim';
 import { resetOverpassServers } from '../services/overpass';
 import { TEST_RATES } from './rates';
 
@@ -24,6 +25,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   clearAllCaches();
   resetOverpassServers();
+  resetNominatimQueue();
   const collections = await mongoose.connection.db!.collections();
   await Promise.all(collections.map((c) => c.deleteMany({})));
   testOutbox.length = 0;
